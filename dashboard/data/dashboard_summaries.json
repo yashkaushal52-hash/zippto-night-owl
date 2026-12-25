@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-12-25T12:26:43.369306+00:00",
+  "generated_at_utc": "2026-12-25T13:33:50.938299+00:00",
   "pipeline_audit": {
-    "generated_at_utc": "2026-12-25T12:10:32.991227+00:00",
+    "generated_at_utc": "2026-12-25T13:33:22.723989+00:00",
     "raw_data_dir": "1797833337810-zippto_night_owl_v1.1",
     "raw_files_unchanged": true,
     "raw_checksums_sha256": {
@@ -1054,7 +1054,7 @@
     "recommendation": "STOP"
   },
   "audit": {
-    "generated_at_utc": "2026-12-24T12:45:03.035159+00:00",
+    "generated_at_utc": "2026-12-25T13:33:50.404566+00:00",
     "sla": {
       "night": {
         "orders": 29343,
@@ -1337,6 +1337,7 @@
       "Q9_refund_pct_day": 1.8104,
       "Q10_dups_removed": 3702,
       "Q10_exact_dups": 1133,
+      "Q10_dup_conflicts": 0,
       "Q11_raw_utc": 102224,
       "Q12_ctrl_rate": 0.650129,
       "Q12_treat_rate": 0.746706,
@@ -1439,15 +1440,15 @@
           "metric": "night_net_revenue",
           "label": "Night net revenue (INR) per assigned customer",
           "control": 82.55683619749306,
-          "treatment": 76.35693336809177,
-          "abs_diff": -6.199902829401282,
-          "pct_lift": -7.509860012767245,
-          "ci95_low": -9.740037928663606,
+          "treatment": 76.35693336809176,
+          "abs_diff": -6.199902829401296,
+          "pct_lift": -7.5098600127672555,
+          "ci95_low": -9.74003792866362,
           "ci95_high": -2.6835637096544582,
           "lift_ci95_low": -11.5493837843905,
           "lift_ci95_high": -3.3399316067723963,
-          "stat": -3.502552782620518,
-          "p_value": 0.00046130590707116407,
+          "stat": -3.502552782620526,
+          "p_value": 0.0004613059070711499,
           "method": "welch_t_and_customer_bootstrap_B5000"
         },
         "night_cm_variable": {
@@ -1473,7 +1474,7 @@
           "abs_diff": -19.171055488315137,
           "pct_lift": 354.64035468724046,
           "ci95_low": -20.50050615751808,
-          "ci95_high": -17.87966579581036,
+          "ci95_high": -17.879665795810357,
           "lift_ci95_low": 297.4428152322461,
           "lift_ci95_high": 430.64896439296024,
           "stat": -28.27547852043663,
@@ -1526,6 +1527,341 @@
           "method": "welch_t_and_customer_bootstrap_B5000"
         }
       }
+    },
+    "comparison": {
+      "passed": 47,
+      "total": 47,
+      "checks": [
+        {
+          "name": "Q1 delivered orders",
+          "independent": 316981,
+          "saved": 316981,
+          "tolerance": 0.0,
+          "passed": true
+        },
+        {
+          "name": "Q2 net GMV Bengaluru",
+          "independent": 32123771.74,
+          "saved": 32123771.74,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q2 net GMV Mumbai",
+          "independent": 29164027.49,
+          "saved": 29164027.49,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q2 net GMV Gurugram",
+          "independent": 17017372.66,
+          "saved": 17017372.66,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q2 net GMV Hyderabad",
+          "independent": 16815852.52,
+          "saved": 16815852.52,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q3 night share",
+          "independent": 16.8904,
+          "saved": 16.8904,
+          "tolerance": 0.0001,
+          "passed": true
+        },
+        {
+          "name": "Q4 order value night",
+          "independent": 475.08,
+          "saved": 475.08,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q5 on time night",
+          "independent": 80.3122,
+          "saved": 80.3122,
+          "tolerance": 0.0001,
+          "passed": true
+        },
+        {
+          "name": "Q6 CM per order night",
+          "independent": -21.52,
+          "saved": -21.52,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q9 refund rate night",
+          "independent": 2.7188,
+          "saved": 2.7188,
+          "tolerance": 0.0001,
+          "passed": true
+        },
+        {
+          "name": "Q4 order value day",
+          "independent": 575.3,
+          "saved": 575.3,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q5 on time day",
+          "independent": 66.584,
+          "saved": 66.584,
+          "tolerance": 0.0001,
+          "passed": true
+        },
+        {
+          "name": "Q6 CM per order day",
+          "independent": 97.17,
+          "saved": 97.17,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q9 refund rate day",
+          "independent": 1.8104,
+          "saved": 1.8104,
+          "tolerance": 0.0001,
+          "passed": true
+        },
+        {
+          "name": "Q7 worst city",
+          "independent": "Hyderabad",
+          "saved": "Hyderabad",
+          "tolerance": 0.0,
+          "passed": true
+        },
+        {
+          "name": "Q7 worst city CM",
+          "independent": -52.14,
+          "saved": -52.14,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Q8 repeat rate",
+          "independent": 85.7159,
+          "saved": 85.7159,
+          "tolerance": 0.0001,
+          "passed": true
+        },
+        {
+          "name": "Q10 duplicates removed",
+          "independent": 3702,
+          "saved": 3702,
+          "tolerance": 0.0,
+          "passed": true
+        },
+        {
+          "name": "Q10 conflicting duplicates",
+          "independent": 0,
+          "saved": 0,
+          "tolerance": 0.0,
+          "passed": true
+        },
+        {
+          "name": "Q11 UTC rows",
+          "independent": 102224,
+          "saved": 102224,
+          "tolerance": 0.0,
+          "passed": true
+        },
+        {
+          "name": "Q12 control orders per user",
+          "independent": 0.650129,
+          "saved": 0.650129,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Q12 free delivery orders per user",
+          "independent": 0.746706,
+          "saved": 0.746706,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Q12 lift",
+          "independent": 14.855,
+          "saved": 14.854998,
+          "tolerance": 0.0001,
+          "passed": true
+        },
+        {
+          "name": "Break-even control",
+          "independent": 37.11,
+          "saved": 37.11,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Break-even blended",
+          "independent": 47.22,
+          "saved": 47.22,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Break-even free_delivery",
+          "independent": 61.73,
+          "saved": 61.73,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Fixed night store cost",
+          "independent": 2060800.0,
+          "saved": 2060800.0,
+          "tolerance": 0.01,
+          "passed": true
+        },
+        {
+          "name": "Total CM, 16 weeks",
+          "independent": 27362903.99,
+          "saved": 27362903.99,
+          "tolerance": 0.05,
+          "passed": true
+        },
+        {
+          "name": "Total refunds",
+          "independent": 3374553.45,
+          "saved": 3374553.45,
+          "tolerance": 0.05,
+          "passed": true
+        },
+        {
+          "name": "Effect converted_night",
+          "independent": 0.0035309975322002363,
+          "saved": 0.0035309975322002363,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Effect converted_night CI low",
+          "independent": -0.004307049748497018,
+          "saved": -0.004307049686671501,
+          "tolerance": 0.0007838047218871738,
+          "passed": true
+        },
+        {
+          "name": "Effect converted_night CI high",
+          "independent": 0.01136904481289749,
+          "saved": 0.011369044751071974,
+          "tolerance": 0.0007838047218871738,
+          "passed": true
+        },
+        {
+          "name": "Effect night_orders",
+          "independent": 0.0965766746539306,
+          "saved": 0.0965766746539306,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Effect night_orders CI low",
+          "independent": 0.06709731599234191,
+          "saved": 0.06782827159347025,
+          "tolerance": 0.0029169519771128994,
+          "passed": true
+        },
+        {
+          "name": "Effect night_orders CI high",
+          "independent": 0.12656804525965232,
+          "saved": 0.12616731113572824,
+          "tolerance": 0.0029169519771128994,
+          "passed": true
+        },
+        {
+          "name": "Effect day_orders",
+          "independent": 0.03262988520956345,
+          "saved": 0.03262988520956345,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Effect day_orders CI low",
+          "independent": -0.0256259175993483,
+          "saved": -0.02476126940415252,
+          "tolerance": 0.005769502670756567,
+          "passed": true
+        },
+        {
+          "name": "Effect day_orders CI high",
+          "independent": 0.09148635744892744,
+          "saved": 0.0906287840109788,
+          "tolerance": 0.005769502670756567,
+          "passed": true
+        },
+        {
+          "name": "Effect night_cm_variable",
+          "independent": -12.47738668190679,
+          "saved": -12.47738668190679,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Effect night_cm_variable CI low",
+          "independent": -14.152306217786201,
+          "saved": -14.14110961899852,
+          "tolerance": 0.16939581455175468,
+          "passed": true
+        },
+        {
+          "name": "Effect night_cm_variable CI high",
+          "independent": -10.774770390307701,
+          "saved": -10.753193327963427,
+          "tolerance": 0.16939581455175468,
+          "passed": true
+        },
+        {
+          "name": "Effect night_cm",
+          "independent": -19.171055488315137,
+          "saved": -19.171055488315137,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Effect night_cm CI low",
+          "independent": -20.529548306873888,
+          "saved": -20.50050615751808,
+          "tolerance": 0.13104201808538604,
+          "passed": true
+        },
+        {
+          "name": "Effect night_cm CI high",
+          "independent": -17.857535748548493,
+          "saved": -17.879665795810357,
+          "tolerance": 0.13104201808538604,
+          "passed": true
+        },
+        {
+          "name": "Effect total_cm_variable",
+          "independent": -7.46502986405352,
+          "saved": -7.46502986405352,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Effect total_cm_variable CI low",
+          "independent": -13.737386887397085,
+          "saved": -13.759586523849546,
+          "tolerance": 0.6220007166352848,
+          "passed": true
+        },
+        {
+          "name": "Effect total_cm_variable CI high",
+          "independent": -1.235438561758038,
+          "saved": -1.3195721911438514,
+          "tolerance": 0.6220007166352848,
+          "passed": true
+        }
+      ]
     }
   }
 }

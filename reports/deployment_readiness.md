@@ -2,7 +2,7 @@
 
 - **Audit Date (UTC)**: `2026-12-24`
 - **Target Platform**: Streamlit Community Cloud (public, login-free) + public GitHub repository
-- **Publish/Deploy Status**: **NOT pushed, NOT published, NOT deployed** (awaiting user approval)
+- **Status**: This is the pre-publication check from 24 December 2026, kept as a record. File counts, sizes and test results below are from that date. For the current status, see [final_submission_readiness.md](final_submission_readiness.md).
 
 ---
 
@@ -76,7 +76,7 @@
 | File | Dependencies | Streamlit Cloud Compatibility |
 |---|---|---|
 | `dashboard/requirements.txt` | `streamlit>=1.50,<2.0`, `pandas>=2.2,<4.0`, `plotly>=5.24,<7.0`, `pyarrow>=17.0,<27.0`, `numpy>=2.0,<3.0` | Compatible with Python **3.12, 3.13, and 3.14** on Linux (`manylinux` wheels). |
-| Root `requirements.txt` | Same runtime stack + `duckdb>=1.1,<2.0`, `scipy>=1.14,<2.0`, `pytest>=8.0,<10.0` | Compatible with Python **3.12, 3.13, and 3.14**. Note: Streamlit Community Cloud reads root `requirements.txt` first; all packages are safe and lightweight to install. |
+| Root `requirements.txt` | Same runtime stack + `duckdb>=1.1,<2.0`, `scipy>=1.14,<2.0`, `pytest>=8.0,<10.0` | Compatible with Python **3.12, 3.13, and 3.14**. Note: Streamlit Community Cloud checks the app's own folder first, so it uses `dashboard/requirements.txt`. The root file is for local development. |
 
 - Updated `use_container_width=True` → `width="stretch"` across all 24 Streamlit UI calls in `dashboard/app.py` to remove Streamlit `1.69+` deprecation warnings.
 - Updated `streamlit>=1.50,<2.0` minimum constraint so `width="stretch"` is guaranteed on any resolved install.

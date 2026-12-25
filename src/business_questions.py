@@ -9,7 +9,7 @@ from typing import Any
 import duckdb
 import pandas as pd
 
-from src.config import PROCESSED_DATA_DIR, REPORTS_DIR, SQL_DIR
+from src.config import PROCESSED_DATA_DIR, REPORTS_DIR, SQL_DIR, use_utf8_output
 
 ANALYSIS_SQL_DIR = SQL_DIR / "analysis"
 BQ_RESULTS_DIR = REPORTS_DIR / "business_question_results"
@@ -242,6 +242,7 @@ All values are computed directly by executing standalone DuckDB SQL queries in `
 
 
 def main() -> None:
+    use_utf8_output()
     payload = run_business_questions()
     print("Business Questions Completed:")
     for item in payload["summary_answers"]:

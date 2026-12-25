@@ -1,12 +1,19 @@
 # Zippto Night Owl — End-to-End Data Analytics Project
 
-Analytics pipeline, SQL audit suite, CFO executive memo, and interactive Streamlit dashboard for the **India AI Open Round 2 — Data Analyst (Build) Challenge**.
+Analytics pipeline, SQL audit suite, one-page CFO memo and interactive Streamlit dashboard for the **India AI Open Round 2 — Data Analyst (Build) Challenge**.
+
+**The question:** is Zippto's night delivery (00:00–03:59 IST) profitable, and does free delivery help?
+
+**The answer:** not yet, and no.
+- Night delivery loses **₹21.52 per order** after store costs, against a **₹97.17** profit per day order.
+- Free delivery raised night orders by **14.85%**, but the lift had gone by week 16 and margin fell by **₹12.48 per user**.
+- **Recommendation:** stop blanket free night delivery and keep the ₹25 fee.
 
 ## Tech Stack
 - **Python 3.14**, **Pandas**, **NumPy**, **SciPy**
 - **DuckDB & SQL**
-- **Pytest** (30 automated tests covering cleaning, economics, experiment inference, and dashboard startup)
-- **Streamlit & Plotly** (executive dashboard backed by a compact `512 KB` pre-aggregated asset bundle)
+- **Pytest** (69 automated tests covering cleaning, economics, experiment results, reports and the dashboard)
+- **Streamlit & Plotly** (executive dashboard backed by a compact, pre-aggregated data bundle of about 600 KB)
 
 ## Key Deliverables
 - **Executive Dashboard**: [`dashboard/app.py`](dashboard/app.py) — 7 interactive tabs (Executive Overview, Night vs Day, Unit Economics, City & Store, Free-Delivery Experiment, Refunds, Data Quality & Methods)
@@ -14,6 +21,8 @@ Analytics pipeline, SQL audit suite, CFO executive memo, and interactive Streaml
 - **12 Business Questions (+ SQL & CSVs)**: [`reports/business_questions.md`](reports/business_questions.md) & [`sql/analysis/`](sql/analysis/)
 - **Unit Economics Deep Dive**: [`reports/unit_economics.md`](reports/unit_economics.md)
 - **Experiment Analysis (SRM, Bootstrap CIs, Novelty Decay)**: [`reports/experiment_analysis.md`](reports/experiment_analysis.md)
+- **Submission Readiness Report**: [`reports/final_submission_readiness.md`](reports/final_submission_readiness.md)
+- **Project Audit (findings and fixes)**: [`reports/independent_project_audit.md`](reports/independent_project_audit.md)
 - **Independent Raw-Data Audit**: [`reports/phase3_final_audit.md`](reports/phase3_final_audit.md)
 - **Data Quality Report**: [`reports/data_quality_report.md`](reports/data_quality_report.md)
 
@@ -26,8 +35,9 @@ zippto-night-owl/
 │   ├── app.py                          # Main Streamlit app entrypoint
 │   ├── charts.py                       # Reusable Plotly chart builders
 │   ├── data_loader.py                  # Path-portable loader, filters & KPI helpers
+│   ├── formatting.py                   # Rupee and number formatting
 │   ├── requirements.txt                # Minimal runtime deps for Streamlit Cloud
-│   └── data/                           # Compact (~512 KB) Parquet/JSON deployment bundle
+│   └── data/                           # Compact (~600 KB) Parquet/JSON deployment bundle
 ├── data/
 │   ├── raw/                            # Intentionally empty (raw files live at ZIPPTO_RAW_DATA_DIR)
 │   └── processed/                      # Local DuckDB & Parquet outputs (gitignored)
@@ -56,50 +66,87 @@ zippto-night-owl/
 │   ├── unit_economics.md
 │   ├── experiment_analysis.md
 │   ├── phase3_final_audit.md
+│   ├── independent_project_audit.md    # Audit findings
+│   ├── final_submission_readiness.md   # Final checks and known limitations
+│   ├── deployment_readiness.md
 │   ├── business_question_results/
 │   ├── unit_economics_results/
 │   └── experiment_results/             # Aggregated CSVs/JSON (8.7 MB customer CSV gitignored)
 ├── tests/
-│   ├── test_cleaning_pipeline.py       # Phase 2 tests (15)
-│   ├── test_phase3_analysis.py         # Phase 3 tests (8)
-│   └── test_dashboard.py               # Phase 4 dashboard & reconciliation tests (7)
+│   ├── test_cleaning_pipeline.py       # Phase 2 tests
+│   ├── test_phase3_analysis.py         # Phase 3 tests
+│   └── test_dashboard.py               # Dashboard & reconciliation tests
 ├── requirements.txt
 ├── pytest.ini
 ├── .env.example
 └── .gitignore
 ```
 
-## Raw Data Safety
-Raw dataset files are **never modified** and **never committed**. To rebuild locally from raw data, copy `.env.example` to `.env` and set `ZIPPTO_RAW_DATA_DIR`.
+## Setup
+You need Python 3.12 or newer. The project was tested on Python 3.14.
 
-## Reproducibility (Local)
+**1. Create an environment and install the packages** (run from the `zippto-night-owl` folder):
+
 ```powershell
-# Phase 2: Cleaning, Reconciliation & Validation
-.\.venv\Scripts\python.exe -m src.pipeline
-.\.venv\Scripts\python.exe -m src.report_dq
-
-# Phase 3: Business Questions, Unit Economics, Experiment & Audit
-.\.venv\Scripts\python.exe -m src.business_questions
-.\.venv\Scripts\python.exe -m src.unit_economics
-.\.venv\Scripts\python.exe -m src.experiment_analysis
-.\.venv\Scripts\python.exe -m src.phase3_audit
-
-# Phase 4: Build compact dashboard assets & launch locally
-.\.venv\Scripts\python.exe -m src.build_dashboard_assets
-.\.venv\Scripts\streamlit.exe run dashboard/app.py
-
-# Run complete test suite
-.\.venv\Scripts\pytest.exe -v
+# Windows (PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-## Free Public Deployment (Streamlit Community Cloud)
-The dashboard runs completely standalone from `dashboard/data/` (~512 KB) — no raw CSVs, DuckDB binaries, secrets, or login required.
+```bash
+# macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-1. Push the `zippto-night-owl/` folder as the root of a **public** GitHub repository (verify `.env`, `.venv/`, `data/processed/`, and `exp_customer_level.csv` remain gitignored).
-2. Visit [share.streamlit.io](https://share.streamlit.io/) and sign in with GitHub.
-3. Click **Create app → Yep, I have an app**:
-   - **Repository**: `<your-username>/<your-repo>`
-   - **Branch**: `main`
-   - **Main file path**: `dashboard/app.py`
-4. Under **Advanced settings**, select Python **`3.12`** (or `3.13`) and leave **Secrets** empty (no credentials needed).
-5. Click **Deploy** — note that Streamlit Community Cloud reads root `requirements.txt` first when present (both root `requirements.txt` and `dashboard/requirements.txt` are compatible with Python `3.12+` and include all dashboard runtime packages).
+If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope Process Bypass` first.
+
+**2. See the dashboard.** This works straight away, without the raw data:
+
+```bash
+streamlit run dashboard/app.py
+```
+
+**3. Point to the raw data.** You only need this to rebuild results or run the tests. The raw files are not in this repository. Either place this folder inside the organisers' dataset folder, or copy `.env.example` to `.env` and set `ZIPPTO_RAW_DATA_DIR` to that folder.
+
+Raw files are only ever read. The pipeline compares their checksums before and after each run.
+
+## Rebuild Everything
+With the environment active, run these in order:
+
+```bash
+# Clean the data and check it
+python -m src.pipeline
+python -m src.report_dq
+
+# Answer the business questions, then recheck them from the raw files
+python -m src.business_questions
+python -m src.unit_economics
+python -m src.experiment_analysis
+python -m src.phase3_audit
+
+# Rebuild the dashboard data
+python -m src.build_dashboard_assets
+```
+
+`src.phase3_audit` recalculates the results separately and stops with an error if any value differs from the saved reports.
+
+## Run the Tests
+```bash
+python -m pytest -v
+```
+
+The tests need the raw data and the saved reports. They also rebuild the local database in `data/processed/`.
+
+## Deploy on Streamlit Community Cloud
+The dashboard only needs `dashboard/data/`. It uses no raw data, database, secrets or login.
+
+1. Push this folder as the root of a GitHub repository. Check that `.env`, `.venv/`, `data/processed/` and `exp_customer_level.csv` stay ignored.
+2. Sign in at [share.streamlit.io](https://share.streamlit.io/) with GitHub and choose **Create app**.
+3. Select the repository and the `main` branch, and set the main file path to `dashboard/app.py`.
+4. Under **Advanced settings**, choose Python 3.12 or newer and leave **Secrets** empty.
+5. Click **Deploy**.
+
+Streamlit Cloud looks for a requirements file in the app's own folder first, so it installs `dashboard/requirements.txt` rather than the root `requirements.txt`.

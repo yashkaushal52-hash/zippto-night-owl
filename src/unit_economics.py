@@ -9,7 +9,7 @@ from typing import Any
 import duckdb
 import pandas as pd
 
-from src.config import PROCESSED_DATA_DIR, REPORTS_DIR, SQL_DIR
+from src.config import PROCESSED_DATA_DIR, REPORTS_DIR, SQL_DIR, use_utf8_output
 
 ANALYSIS_SQL_DIR = SQL_DIR / "analysis"
 UE_RESULTS_DIR = REPORTS_DIR / "unit_economics_results"
@@ -222,6 +222,7 @@ Reconciliation checks:
 
 
 def main() -> None:
+    use_utf8_output()
     summary = run_unit_economics()
     print(f"Unit Economics reconciled: {summary['all_reconciled']}")
     print(f"Post-launch night CM/order: ₹{summary['night_summary']['cm_per_order_inr']:,.2f}")

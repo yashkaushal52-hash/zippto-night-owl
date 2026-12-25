@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import copy
+import io
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import duckdb
 import pandas as pd
 import pytest
 
-from src.config import PROCESSED_DATA_DIR, REPORTS_DIR, SQL_DIR
+from src.config import PROCESSED_DATA_DIR, PROJECT_ROOT, REPORTS_DIR, SQL_DIR
+from src.phase3_audit import compare_with_saved
 
 ANALYSIS_SQL_DIR = SQL_DIR / "analysis"
 BQ_RESULTS_DIR = REPORTS_DIR / "business_question_results"
@@ -33,7 +39,7 @@ def test_all_12_bq_sql_files_and_csvs_exist() -> None:
         csv_path = BQ_RESULTS_DIR / sql_file.name.replace(".sql", ".csv")
         assert csv_path.is_file(), f"Missing CSV output for {sql_file.name}"
         df = pd.read_csv(csv_path)
-        assert not df.empty, f"Empty CSV output for {csv_file.name}"
+        assert not df.empty, f"Empty CSV output for {csv_path.name}"
 
 
 def test_bq_sql_outputs_match_saved_csvs() -> None:
@@ -55,6 +61,9 @@ def test_bq_sql_outputs_match_saved_csvs() -> None:
         df = _query(sql_file)
         assert req_cols.issubset(set(df.columns)), f"{sql_file} missing columns {req_cols - set(df.columns)}"
         assert len(df) >= 1
+        saved = pd.read_csv(BQ_RESULTS_DIR / sql_file.replace(".sql", ".csv"))
+        fresh = pd.read_csv(io.StringIO(df.to_csv(index=False)))
+        pd.testing.assert_frame_equal(fresh, saved, check_exact=False, rtol=1e-9, obj=sql_file)
 
 
 def test_q1_q10_q11_checkpoints() -> None:
@@ -174,3 +183,46 @@ def test_memo_does_not_claim_every_night_order_is_profitable() -> None:
     assert "every night order" not in memo.lower()
     assert f"the average night order generates +₹{avg_cm:.2f}" in memo
     assert f"{negative:,} of {orders:,}, or {100 * negative / orders:.1f}%" in memo
+
+
+def _audit_inputs() -> tuple[dict, dict, dict, dict]:
+    paths = (
+        REPORTS_DIR / "phase3_audit_results.json",
+        BQ_RESULTS_DIR / "all_answers.json",
+        UE_RESULTS_DIR / "unit_economics_summary.json",
+        EXP_RESULTS_DIR / "experiment_summary.json",
+    )
+    return tuple(json.loads(p.read_text(encoding="utf-8")) for p in paths)
+
+
+def test_independent_audit_matches_saved_results() -> None:
+    audit, bq, ue, exp = _audit_inputs()
+    checks = compare_with_saved(audit, bq, ue, exp)
+    assert len(checks) >= 40
+    assert [c["name"] for c in checks if not c["passed"]] == []
+    assert audit["comparison"]["passed"] == audit["comparison"]["total"] == len(checks)
+
+
+def test_independent_audit_detects_wrong_results() -> None:
+    audit, bq, ue, exp = _audit_inputs()
+    bad_bq, bad_exp = copy.deepcopy(bq), copy.deepcopy(exp)
+    bad_bq["questions"]["q01"]["rows"][0]["delivered_orders"] += 1
+    next(e for e in bad_exp["effects"] if e["metric"] == "night_cm_variable")["abs_diff"] += 0.5
+    failed = {c["name"] for c in compare_with_saved(audit, bad_bq, ue, bad_exp) if not c["passed"]}
+    assert failed == {"Q1 delivered orders", "Effect night_cm_variable"}
+
+
+def test_rupee_output_works_when_redirected_on_windows() -> None:
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+    code = "from src.config import use_utf8_output; use_utf8_output(); print('\u20b9-21.52')"
+    out = subprocess.run([sys.executable, "-c", code], cwd=PROJECT_ROOT, env=env, capture_output=True, check=True)
+    assert out.stdout.decode("utf-8").strip() == "₹-21.52"
+    for module in ("business_questions", "unit_economics"):
+        source = (PROJECT_ROOT / "src" / f"{module}.py").read_text(encoding="utf-8")
+        assert "def main() -> None:\n    use_utf8_output()" in source
+
+
+def test_repeat_rate_is_not_confused_with_its_lift() -> None:
+    text = (REPORTS_DIR / "experiment_analysis.md").read_text(encoding="utf-8")
+    assert "`+7.59%` repeat rate" not in text
+    assert "rose from `17.63%` to `18.97%`" in text

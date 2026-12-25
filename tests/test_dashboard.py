@@ -470,3 +470,17 @@ def test_segments_without_orders_are_hidden_not_shown_as_zero() -> None:
     assert len(_chart(at, "Contribution margin per order")[0]["x"]) == 2
     segments = [d.value["Segment"].tolist() for d in at.dataframe if "Segment" in d.value.columns]
     assert segments == [[NIGHT], ["Night"]]
+
+
+# --- Stage 5 regressions ---
+
+
+def test_changing_city_drops_stores_from_other_cities() -> None:
+    at = _run_app(flt_stores=["SBEN01", "SMUM02"], flt_cities=["Mumbai"])
+    assert at.session_state["flt_stores"] == ["SMUM02"]
+    assert _scorecard(at)["store_id"].tolist() == ["SMUM02"]
+
+
+def test_cfo_memo_fits_one_page() -> None:
+    words = (ROOT / "reports" / "cfo_memo.md").read_text(encoding="utf-8").replace("|", " ").split()
+    assert len(words) <= 520, f"CFO memo has {len(words)} words"

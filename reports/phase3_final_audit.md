@@ -3,6 +3,7 @@
 - **Audit Timestamp (UTC)**: `2026-12-24T12:45:03+00:00`
 - **Audit Method**: Independent recomputation directly from raw source files (`orders.csv`, `stores.csv`, `customers.csv`, `experiment_assignment.csv`, `cost_rider_by_hour.csv`, `cost_sheet.json`) via [phase3_audit.py](../src/phase3_audit.py) without importing Phase 2/3 analytical modules.
 - **Independent Bootstrap Seed**: `2026` (`B = 4,000`), vs Phase 3 seed `42` (`B = 5,000`).
+- **Automatic check**: `src/phase3_audit.py` compares its results with the saved Phase 3 outputs and stops with an error if any value differs. The latest comparison is saved in `reports/phase3_audit_results.json`.
 - **Raw Data Integrity**: Verified untouched (SHA-256 unchanged). No dashboard or Phase 4 work started.
 
 ---

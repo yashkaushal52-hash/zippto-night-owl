@@ -1,7 +1,8 @@
 # Independent Project Audit
 
-**Date:** 25 December 2026
-**Version audited:** commit `9037622`
+**Date:** 25 December 2026  
+**Version audited:** commit `9037622`  
+**Status:** all findings below have since been fixed. See [final_submission_readiness.md](final_submission_readiness.md)  
 **Scope:** data pipeline, 12 business answers, unit economics, experiment, dashboard, CFO memo, documentation
 
 ## 1. Conclusion

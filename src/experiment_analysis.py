@@ -373,6 +373,7 @@ def run_experiment_analysis(duckdb_path: Path | None = None) -> dict[str, Any]:
     e_no = eff_map["night_orders"]
     e_do = eff_map["day_orders"]
     e_nc = eff_map["converted_night"]
+    e_rep = eff_map["repeat_night"]
     e_var_cm = eff_map["night_cm_variable"]
     e_off_cm = eff_map["night_cm"]
     e_tot_var_cm = eff_map["total_cm_variable"]
@@ -564,7 +565,7 @@ Key highlights:
 
 ## 6. Final Recommendation: **STOP Free Delivery at Night**
 
-1. **Did free delivery increase night ordering?** **Yes, initially** — `{e_no['pct_lift']:+.2f}%` pooled 8-week lift (`p = {e_no['p_value']:.3e}`), driven heavily by repeat orders from existing night buyers (`+7.59%` repeat rate of all assigned users, `p = 3.89e-4`). However, the weekly lift exhibits a **sharp novelty decay**: **`{early_lift:+.2f}%` (W9–W10) → `{mid_lift:+.2f}%` (W11–W14) → `{late_lift:+.2f}%` (W15–W16)**, fading to **`{wk_comp_df.iloc[-1]['orders_pct_lift']:+.2f}%` by Week 16**.
+1. **Did free delivery increase night ordering?** **Yes, initially** — `{e_no['pct_lift']:+.2f}%` pooled 8-week lift (`p = {e_no['p_value']:.3e}`), driven heavily by repeat orders from existing night buyers (the share of all assigned users placing 2+ night orders rose from `{e_rep['control']*100:.2f}%` to `{e_rep['treatment']*100:.2f}%`, `p = {e_rep['p_value']:.2e}`). However, the weekly lift exhibits a **sharp novelty decay**: **`{early_lift:+.2f}%` (W9–W10) → `{mid_lift:+.2f}%` (W11–W14) → `{late_lift:+.2f}%` (W15–W16)**, fading to **`{wk_comp_df.iloc[-1]['orders_pct_lift']:+.2f}%` by Week 16**.
 2. **Did it increase night customer conversion?** **No statistically significant effect** — `{e_nc['control']*100:.2f}%` vs `{e_nc['treatment']*100:.2f}%` (`{e_nc['abs_diff']*100:+.2f} pp`, `p = {e_nc['p_value']:.4f}`).
 3. **Did it improve contribution margin?** **No — it severely destroyed contribution margin.** Although the average night order is variable-margin positive (`+₹{ctrl_night_var_per_ord:.2f}` in control; `+₹{treat_night_var_per_ord:.2f}` in free_delivery), giving away ₹{ctrl_avg_fee:.0f}/order on `{e_no['control']:.4f}` organic orders leaked `₹{organic_fee_leakage:.2f}/user` in pure subsidy while incremental orders contributed only `+₹{incremental_margin_gain:.2f}/user`. Causal night variable CM fell by **₹{abs(e_var_cm['abs_diff']):.2f} per assigned customer** (`95% CI: [₹{e_var_cm['ci95_low']:.2f}, ₹{e_var_cm['ci95_high']:.2f}]`, `p = {e_var_cm['p_value']:.3e}`), equivalent to roughly **₹{abs(e_var_cm['abs_diff']) * n_total:,.0f}** over 8 weeks at full {n_total:,}-user rollout — and **total (night + day) variable CM also fell significantly (`₹{e_tot_var_cm['abs_diff']:+.2f}/user`, `p = {e_tot_var_cm['p_value']:.4f}`)**.
 4. **Is the evidence statistically convincing?** **Yes** — SRM is absent (`χ² = {srm_res.statistic:.4f}`, `p = {srm_res.pvalue:.4f}`), pre-launch order volume and GMV are balanced, and customer-level bootstrap CIs for CM impact lie entirely far below zero.

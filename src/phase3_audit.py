@@ -57,8 +57,14 @@ def _load_clean_from_raw(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.
     df["is_post"] = df["ts_ist"] >= pd.Timestamp("2026-09-28 00:00:00")
     df["is_utc"] = utc_mask
 
-    # Independent dedup on order_id (after verifying 0 canonical diffs)
+    # Independent dedup on order_id, counting any duplicates whose business values disagree
     df["promo_norm"] = df["promo_code"].fillna("").str.strip()
+    canonical = [
+        "customer_id", "store_id", "rider_id", "city_clean", "ts_ist", "status", "gmv", "discount", "delivery_fee",
+        "promo_norm", "promised_minutes", "delivered_minutes", "is_test",
+    ]
+    repeated = df.loc[df.duplicated("order_id", keep=False)]
+    dup_conflicts = int((repeated.groupby("order_id")[canonical].nunique(dropna=False) > 1).any(axis=1).sum())
     exact_dups = int(df.duplicated(subset=[c for c in raw_orders.columns], keep="first").sum())
     dedup = df.drop_duplicates(subset=["order_id"], keep="first").copy()
     dups_removed = len(df) - len(dedup)
@@ -106,6 +112,7 @@ def _load_clean_from_raw(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.
         "raw_rows": len(raw_orders),
         "exact_dups": exact_dups,
         "dups_removed": dups_removed,
+        "dup_conflicts": dup_conflicts,
         "raw_utc_rows": int(utc_mask.sum()),
         "cost_sheet": cost_sheet,
         "spine": spine,
@@ -135,6 +142,65 @@ def _indep_boot_welch(t: np.ndarray, c: np.ndarray, seed: int = 2026, n_boot: in
     lo, hi = np.percentile(diffs, [2.5, 97.5])
     tr = stats.ttest_ind(t, c, equal_var=False)
     return {"c": float(c.mean()), "t": float(t.mean()), "diff": float(t.mean() - c.mean()), "ci_lo": float(lo), "ci_hi": float(hi), "p": float(tr.pvalue)}
+
+
+def compare_with_saved(payload: dict[str, Any], bq: dict[str, Any], ue: dict[str, Any], exp: dict[str, Any]) -> list[dict[str, Any]]:
+    """Compare independent results with the saved Phase 3 outputs, one row per value."""
+    rows = {k: v["rows"] for k, v in bq["questions"].items()}
+    q, be, cm = payload["q_check"], payload["breakeven"], payload["cm_reconciliation"]
+    checks: list[dict[str, Any]] = []
+
+    def check(name: str, independent: Any, saved: Any, tolerance: float = 0.0) -> None:
+        if isinstance(independent, str):
+            passed = independent == saved
+        else:
+            passed = abs(float(independent) - float(saved)) <= tolerance
+        checks.append({"name": name, "independent": independent, "saved": saved, "tolerance": tolerance, "passed": bool(passed)})
+
+    def by_segment(question: str, column: str) -> dict[str, float]:
+        return {r["day_night"]: r[column] for r in rows[question]}
+
+    def grand_total(question: str, column: str) -> int:
+        return next(r[column] for r in rows[question] if r["status"] is None and r["is_test"] is None)
+
+    check("Q1 delivered orders", q["Q1_delivered"], rows["q01"][0]["delivered_orders"])
+    for r in rows["q02"]:
+        check(f"Q2 net GMV {r['city']}", q["Q2_city_net_gmv"][r["city"]], r["net_gmv_inr"], 0.01)
+    check("Q3 night share", q["Q3_night_share_pct"], rows["q03"][0]["night_order_share_pct"], 0.0001)
+    for seg in ("night", "day"):
+        check(f"Q4 order value {seg}", q[f"Q4_aov_{seg}"], by_segment("q04", "aov_gmv_inr")[seg], 0.01)
+        check(f"Q5 on time {seg}", q[f"Q5_ontime_{seg}_pct"], by_segment("q05", "on_time_pct")[seg], 0.0001)
+        check(f"Q6 CM per order {seg}", q[f"Q6_cm_{seg}"], by_segment("q06", "contribution_margin_per_order_inr")[seg], 0.01)
+        check(f"Q9 refund rate {seg}", q[f"Q9_refund_pct_{seg}"], by_segment("q09", "refund_gmv_rate_pct")[seg], 0.0001)
+    check("Q7 worst city", q["Q7_worst_city"], rows["q07"][0]["city"])
+    check("Q7 worst city CM", q["Q7_worst_city_cm"], rows["q07"][0]["contribution_margin_per_night_order_inr"], 0.01)
+    check("Q8 repeat rate", q["Q8_repeat_rate_pct"], rows["q08"][0]["night_repeat_rate_pct"], 0.0001)
+    check("Q10 duplicates removed", q["Q10_dups_removed"], grand_total("q10", "duplicate_rows_removed"))
+    check("Q10 conflicting duplicates", q["Q10_dup_conflicts"], 0)
+    check("Q11 UTC rows", q["Q11_raw_utc"], grand_total("q11", "raw_utc_rows"))
+    arms = {r["experiment_group"]: r for r in rows["q12"]}
+    check("Q12 control orders per user", q["Q12_ctrl_rate"], arms["control"]["night_orders_per_assigned_user"], 1e-6)
+    check("Q12 free delivery orders per user", q["Q12_treat_rate"], arms["free_delivery"]["night_orders_per_assigned_user"], 1e-6)
+    check("Q12 lift", q["Q12_lift_pct"], arms["free_delivery"]["pct_lift_vs_control"], 0.0001)
+
+    for arm in ("control", "blended", "free_delivery"):
+        check(f"Break-even {arm}", be[f"be_{arm}"], ue[f"breakeven_orders_per_store_night_{arm}"], 0.01)
+    check("Fixed night store cost", cm["all_16w_fixed_night"], ue["reconciliation"]["spine_night_store_cost_inr"], 0.01)
+    check("Total CM, 16 weeks", cm["all_16w_official_cm"], ue["reconciliation"]["total_cm_inr"], 0.05)
+    check("Total refunds", cm["total_refunds_inr"], ue["reconciliation"]["refund_ledger_total_inr"], 0.05)
+
+    saved_effects = {e["metric"]: e for e in exp["effects"]}
+    for mine, theirs in (
+        ("converted_night", "converted_night"), ("night_orders", "night_orders"), ("day_orders", "day_orders"),
+        ("night_var_cm", "night_cm_variable"), ("night_off_cm", "night_cm"), ("total_var_cm", "total_cm_variable"),
+    ):
+        ours, saved = payload["indep_effects"][mine], saved_effects[theirs]
+        check(f"Effect {theirs}", ours["diff"], saved["abs_diff"], 1e-6)
+        # Bootstrap intervals use different seeds, so allow 5% of the interval's width
+        width = saved["ci95_high"] - saved["ci95_low"]
+        check(f"Effect {theirs} CI low", ours["ci_lo"], saved["ci95_low"], 0.05 * width)
+        check(f"Effect {theirs} CI high", ours["ci_hi"], saved["ci95_high"], 0.05 * width)
+    return checks
 
 
 def main() -> None:
@@ -326,6 +392,7 @@ def main() -> None:
         "Q9_refund_pct_day": ref_audit["parent_day_refund_pct"],
         "Q10_dups_removed": meta["dups_removed"],
         "Q10_exact_dups": meta["exact_dups"],
+        "Q10_dup_conflicts": meta["dup_conflicts"],
         "Q11_raw_utc": meta["raw_utc_rows"],
         "Q12_ctrl_rate": round(float(c_u["night_orders"].mean()), 6),
         "Q12_treat_rate": round(float(t_u["night_orders"].mean()), 6),
@@ -388,9 +455,17 @@ def main() -> None:
         },
     }
 
+    checks = compare_with_saved(payload, bq_answers, ue_sum, exp_sum)
+    failed = [c for c in checks if not c["passed"]]
+    payload["comparison"] = {"passed": len(checks) - len(failed), "total": len(checks), "checks": checks}
+
     out_json = REPORTS_DIR / "phase3_audit_results.json"
     out_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(json.dumps(payload, indent=2))
+    print(f"Independent audit: {len(checks) - len(failed)}/{len(checks)} values match the saved results")
+    for c in failed:
+        print(f"  MISMATCH {c['name']}: independent {c['independent']}, saved {c['saved']}")
+    if failed:
+        raise SystemExit("Independent audit found mismatches.")
 
 
 if __name__ == "__main__":

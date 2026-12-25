@@ -220,12 +220,11 @@ def main() -> None:
             data.dim_stores.loc[data.dim_stores["city"].isin(selected_cities), "store_id"].tolist()
         )
         # Keep only stores still valid for chosen cities
-        valid_store_selection = [s for s in st.session_state.get("flt_stores", []) if s in available_stores]
+        st.session_state["flt_stores"] = [s for s in st.session_state["flt_stores"] if s in available_stores]
         selected_stores_raw = st.multiselect(
             "Store",
             options=available_stores,
             placeholder="All stores in these cities",
-            default=valid_store_selection,
             key="flt_stores",
         )
         effective_stores = selected_stores_raw if selected_stores_raw else (available_stores if selected_cities else [])

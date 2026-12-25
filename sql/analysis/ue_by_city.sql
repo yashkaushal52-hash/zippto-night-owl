@@ -52,4 +52,4 @@ SELECT
     ROUND((o.cm - o.refunded_gmv) / o.orders, 2) AS cm_full_refund_stress_per_order_inr
 FROM orders_city o
 JOIN spine_city s ON o.city = s.city
-ORDER BY o.day_night DESC, cm_per_order_inr ASC;
+ORDER BY o.day_night DESC, cm_per_order_inr ASC, o.city;

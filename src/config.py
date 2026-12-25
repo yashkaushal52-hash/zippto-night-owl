@@ -8,6 +8,7 @@ hourly rider costs) are NEVER hardcoded here — they are always loaded from
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -52,6 +53,13 @@ EXPECTED_RAW_FILES: tuple[str, ...] = (
     "cost_sheet.json",
     "cost_rider_by_hour.csv",
 )
+
+
+def use_utf8_output() -> None:
+    """Let `₹` print on Windows even when output is redirected to a file or pipe."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
 
 
 def _read_dotenv(dotenv_path: Path) -> dict[str, str]:
