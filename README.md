@@ -2,6 +2,8 @@
 
 Analytics pipeline, SQL audit suite, one-page CFO memo and interactive Streamlit dashboard for the **India AI Open Round 2 — Data Analyst (Build) Challenge**.
 
+**[Open the live dashboard](https://zippto-night-owl-eclc3yvqiedrmsz2uv5vol.streamlit.app/)** (no login needed)
+
 **The question:** is Zippto's night delivery (00:00–03:59 IST) profitable, and does free delivery help?
 
 **The answer:** not yet, and no.
