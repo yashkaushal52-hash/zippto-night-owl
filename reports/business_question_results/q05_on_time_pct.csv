@@ -1,0 +1,3 @@
+day_night,orders,on_time_orders,exact_boundary_orders,late_orders,on_time_pct,strictly_faster_pct,avg_promised_minutes,avg_delivered_minutes
+night,29343,23566,2539,5777,80.3122,71.6593,15.0,12.51
+day,144383,96136,15823,48247,66.584,55.625,10.0,9.12
