@@ -45,6 +45,46 @@ def _two_prop_z_test(x1: int, n1: int, x2: int, n2: int) -> dict[str, float]:
     }
 
 
+def _order_value_test(
+    treat: pd.DataFrame, ctrl: pd.DataFrame, gmv_col: str, orders_col: str, rng: np.random.Generator, n_boot: int = BOOTSTRAP_REPS
+) -> dict[str, float]:
+    """Compare average order value between groups, treating each customer's orders as related.
+
+    Order value is a ratio (total GMV / total orders), so whole customers are resampled for
+    the interval and the p-value uses customer-clustered standard errors.
+    """
+    means, variances, boots = [], [], []
+    for frame in (treat, ctrl):
+        ordered = frame.loc[frame[orders_col] > 0]
+        gmv, orders = ordered[gmv_col].to_numpy(np.float64), ordered[orders_col].to_numpy(np.float64)
+        n, mean = len(ordered), gmv.sum() / orders.sum()
+        residual = gmv - mean * orders
+        means.append(float(mean))
+        variances.append(float(n / (n - 1) * np.sum(residual**2) / orders.sum() ** 2))
+        draws = []
+        for start in range(0, n_boot, 250):
+            idx = rng.integers(0, n, size=(min(250, n_boot - start), n))
+            draws.append(gmv[idx].sum(axis=1) / orders[idx].sum(axis=1))
+        boots.append(np.concatenate(draws))
+    diff = means[0] - means[1]
+    z = diff / np.sqrt(sum(variances))
+    ci = np.percentile(boots[0] - boots[1], [2.5, 97.5])
+    lift_ci = np.percentile((boots[0] / boots[1] - 1.0) * 100.0, [2.5, 97.5])
+    return {
+        "control": means[1],
+        "treatment": means[0],
+        "abs_diff": float(diff),
+        "pct_lift": float((means[0] / means[1] - 1.0) * 100.0),
+        "ci95_low": float(ci[0]),
+        "ci95_high": float(ci[1]),
+        "lift_ci95_low": float(lift_ci[0]),
+        "lift_ci95_high": float(lift_ci[1]),
+        "stat": float(z),
+        "p_value": float(2 * stats.norm.sf(abs(z))),
+        "method": f"customer_clustered_z_and_bootstrap_B{n_boot}",
+    }
+
+
 def _customer_bootstrap_and_welch(
     treat_vals: np.ndarray,
     ctrl_vals: np.ndarray,
@@ -269,6 +309,16 @@ def run_experiment_analysis(duckdb_path: Path | None = None) -> dict[str, Any]:
         )
         effects.append({"metric": metric, "label": label, **res})
 
+    # Order value is measured among orders placed, not across all assigned customers.
+    # It uses its own random stream so the intervals above stay exactly as they were.
+    aov_rng = np.random.default_rng(BOOTSTRAP_SEED + 1)
+    aov = {"night_aov": ("Night", "night_gmv", "night_orders"), "day_aov": ("Day", "day_gmv", "day_orders")}
+    treat_day = treat.assign(day_gmv=treat["total_gmv"] - treat["night_gmv"])
+    ctrl_day = ctrl.assign(day_gmv=ctrl["total_gmv"] - ctrl["night_gmv"])
+    for metric, (name, gmv_col, orders_col) in aov.items():
+        res = _order_value_test(treat_day, ctrl_day, gmv_col, orders_col, aov_rng)
+        effects.append({"metric": metric, "label": f"{name} order value (GMV per order placed, INR)", **res})
+
     effects_df = pd.DataFrame(effects)
     effects_df.to_csv(EXP_RESULTS_DIR / "exp_treatment_effects.csv", index=False)
 
@@ -374,6 +424,7 @@ def run_experiment_analysis(duckdb_path: Path | None = None) -> dict[str, Any]:
     e_do = eff_map["day_orders"]
     e_nc = eff_map["converted_night"]
     e_rep = eff_map["repeat_night"]
+    e_aov = eff_map["night_aov"]
     e_var_cm = eff_map["night_cm_variable"]
     e_off_cm = eff_map["night_cm"]
     e_tot_var_cm = eff_map["total_cm_variable"]
@@ -458,6 +509,7 @@ def run_experiment_analysis(duckdb_path: Path | None = None) -> dict[str, Any]:
     finally:
         con_cs.close()
     conv_sig_text = "statistically significant" if e_nc["p_value"] < 0.05 else "**NOT statistically significant**"
+    aov_text = "Free delivery changed basket size." if e_aov["p_value"] < 0.05 else "No significant change in basket size."
     pre_active_note = (
         f"Note: pre-launch active % differs slightly (`{float(pre_df.loc[pre_df['experiment_group']=='control','pre_active_pct'].iloc[0]):.2f}%` control vs "
         f"`{float(pre_df.loc[pre_df['experiment_group']=='free_delivery','pre_active_pct'].iloc[0]):.2f}%` free_delivery, `p = {pre_active_test['p_value']:.4f}`), "
@@ -518,13 +570,14 @@ All statistics are computed directly in `src/experiment_analysis.py` using custo
 
 ## 3. Causal Treatment Effects (`free_delivery` vs `control`)
 
-Every metric uses the **customer** as the independent experimental unit (never individual orders).
+Every metric uses the **customer** as the independent experimental unit (never individual orders). Order value is the one metric measured per order placed rather than per assigned customer.
 
 {_df_to_markdown(effects_display)}
 
 Key highlights:
 - **Night orders per assigned customer**: `{e_no['control']:.6f}` (control) → `{e_no['treatment']:.6f}` (free_delivery), **`{e_no['pct_lift']:+.2f}%` lift** (95% bootstrap CI for diff: `[{e_no['ci95_low']:+.4f}, {e_no['ci95_high']:+.4f}]`, `p = {e_no['p_value']:.3e}`).
 - **Night conversion rate**: `{e_nc['control']*100:.2f}%` → `{e_nc['treatment']*100:.2f}%` (`{e_nc['abs_diff']*100:+.2f} pp`, `p = {e_nc['p_value']:.4f}` — {conv_sig_text}).
+- **Night order value (AOV)**: `₹{e_aov['control']:.2f}` → `₹{e_aov['treatment']:.2f}` (`{e_aov['abs_diff']:+.2f}`, 95% CI `[{e_aov['ci95_low']:+.2f}, {e_aov['ci95_high']:+.2f}]`, `p = {e_aov['p_value']:.4f}`). {aov_text} Measured among orders placed, with customers resampled as whole units.
 - **Day-order cannibalization check**: Day orders per assigned customer moved `{e_do['abs_diff']:+.4f}` (`{e_do['pct_lift']:+.2f}%`, `p = {e_do['p_value']:.4f}` — {cannib_text}).
 - **Night variable CM per assigned customer (TRUE incremental impact, excl. shared fixed cost allocation)**: **`₹{e_var_cm['abs_diff']:+.2f}`** (`95% CI: [₹{e_var_cm['ci95_low']:+.2f}, ₹{e_var_cm['ci95_high']:+.2f}]`, `p = {e_var_cm['p_value']:.3e}`).
 - **Night official CM per assigned customer (allocated shared fixed store-night cost)**: `₹{e_off_cm['abs_diff']:+.2f}` (`95% CI: [₹{e_off_cm['ci95_low']:+.2f}, ₹{e_off_cm['ci95_high']:+.2f}]`, `p = {e_off_cm['p_value']:.3e}`).

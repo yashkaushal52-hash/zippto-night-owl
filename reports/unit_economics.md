@@ -61,7 +61,34 @@ Contribution Margin = Net Revenue - rider_cost - packaging_cost - allocated_nigh
 
 ---
 
-## 4. Unit Economics by City (Since Launch)
+## 4. Unit Economics by Hour Band (Since Launch)
+
+Margin build-up per order: GMV → net revenue after discounts → minus rider, packaging and night store cost.
+
+| Hour band (IST) | Orders | GMV | Discount | Delivery fee | Net revenue | Rider cost | Packaging | Variable CM | Night store cost | Contribution margin |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 00:00–03:59 | 29343 | 475.08 | 10.84 | 11.58 | 113.71 | 58.00 | 7.00 | 48.71 | 70.23 | -21.52 |
+| 06:00–11:59 | 30545 | 573.51 | 11.63 | 15.00 | 138.61 | 34.00 | 7.00 | 97.61 | 0.00 | 97.61 |
+| 12:00–16:59 | 39435 | 579.37 | 11.73 | 15.00 | 139.88 | 34.00 | 7.00 | 98.88 | 0.00 | 98.88 |
+| 17:00–21:59 | 59747 | 573.48 | 11.77 | 15.00 | 138.58 | 34.00 | 7.00 | 97.58 | 0.00 | 97.58 |
+| 22:00–23:59 | 14656 | 575.48 | 11.74 | 15.00 | 139.02 | 42.00 | 7.00 | 90.02 | 0.00 | 90.02 |
+
+- **Are night orders margin-positive?** Only before the store cost. The `00:00–03:59` band earns `+₹48.71` per order before the night store cost and `-₹21.52` after it. It is the only band that loses money.
+- **No orders fall between 04:00 and 05:59**, when stores are closed.
+
+### Margin per Order by Hour Band and City (₹)
+
+| City | 00:00–03:59 | 06:00–11:59 | 12:00–16:59 | 17:00–21:59 | 22:00–23:59 |
+| --- | --- | --- | --- | --- | --- |
+| All cities | -21.52 | 97.61 | 98.88 | 97.58 | 90.02 |
+| Bengaluru | -1.77 | 97.70 | 99.50 | 96.97 | 88.85 |
+| Gurugram | -50.65 | 98.12 | 99.33 | 98.04 | 90.26 |
+| Hyderabad | -52.14 | 96.94 | 98.11 | 97.99 | 91.37 |
+| Mumbai | -9.41 | 97.62 | 98.39 | 97.74 | 90.41 |
+
+---
+
+## 5. Unit Economics by City (Since Launch)
 
 | city | day_night | orders | active_customers | store_nights | gross_gmv_inr | aov_inr | discount_inr | delivery_fee_inr | refunded_gmv_inr | net_revenue_inr | rider_cost_inr | packaging_cost_inr | night_store_cost_inr | contribution_margin_inr | cm_per_order_inr | cm_per_active_customer_inr | cm_refund_adj_inr | cm_refund_adj_per_order_inr | cm_full_refund_stress_per_order_inr |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -76,7 +103,7 @@ Contribution Margin = Net Revenue - rider_cost - packaging_cost - allocated_nigh
 
 ---
 
-## 5. Unit Economics by Store (Since Launch — Night-Enabled Night Performance & All Day Stores)
+## 6. Unit Economics by Store (Since Launch — Night-Enabled Night Performance & All Day Stores)
 
 | store_id | city | night_enabled | day_night | orders | store_nights | avg_orders_per_night | aov_inr | net_revenue_inr | rider_cost_inr | packaging_cost_inr | night_store_cost_inr | contribution_margin_inr | cm_per_order_inr | cm_refund_adj_per_order_inr |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -127,7 +154,7 @@ Contribution Margin = Net Revenue - rider_cost - packaging_cost - allocated_nigh
 
 ---
 
-## 6. Unit Economics by Week (All 16 Weeks)
+## 7. Unit Economics by Week (All 16 Weeks)
 
 | week_num | week_start_date | week_end_date | is_post_launch | day_night | orders | active_customers | aov_inr | net_revenue_inr | rider_cost_inr | packaging_cost_inr | night_store_cost_inr | contribution_margin_inr | cm_per_order_inr | cm_refund_adj_per_order_inr |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -158,7 +185,7 @@ Contribution Margin = Net Revenue - rider_cost - packaging_cost - allocated_nigh
 
 ---
 
-## 7. Unit Economics by Experiment Group (Since Launch)
+## 8. Unit Economics by Experiment Group (Since Launch)
 
 | experiment_group | day_night | assigned_customers | orders | active_customers | gross_gmv_inr | aov_inr | discount_inr | delivery_fee_inr | avg_delivery_fee_inr | refunded_gmv_inr | net_revenue_inr | rider_cost_inr | packaging_cost_inr | allocated_night_store_cost_inr | contribution_margin_inr | cm_per_order_inr | cm_per_assigned_customer_inr | cm_refund_adj_inr | cm_refund_adj_per_order_inr | cm_refund_adj_per_assigned_customer_inr |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -171,7 +198,7 @@ Contribution Margin = Net Revenue - rider_cost - packaging_cost - allocated_nigh
 
 ---
 
-## 8. Financial Reconciliation (All 16 Weeks)
+## 9. Financial Reconciliation (All 16 Weeks)
 
 | total_orders | gross_gmv_inr | discount_inr | delivery_fee_inr | net_revenue_inr | net_revenue_recomputed_inr | rider_cost_inr | packaging_cost_inr | packaging_recomputed_inr | spine_rows | zero_order_store_nights | spine_night_store_cost_inr | orders_allocated_night_cost_inr | day_night_cost_leakage | pre_launch_night_cost_leakage | refund_ledger_total_inr | refund_attached_total_inr | total_cm_inr | total_cm_recomputed_inr | total_cm_refund_adj_inr |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

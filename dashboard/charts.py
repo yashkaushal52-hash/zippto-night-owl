@@ -259,7 +259,61 @@ def chart_store_cm(df: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def chart_weekly_cm(df: pd.DataFrame) -> go.Figure:
+def chart_hour_band_cm(bands: pd.DataFrame, title: str = "Margin per order by hour band (₹)") -> go.Figure:
+    vals = bands["official_cm_each"]
+    labels = [inr(v, signed=True) for v in vals]
+    fig = go.Figure(
+        go.Bar(
+            x=bands["hour_band"], y=vals, width=0.5,
+            marker=dict(color=_profit_colors(vals), cornerradius=4),
+            text=labels, textposition="outside", textfont=dict(color=INK, size=13), cliponaxis=False,
+            customdata=[[label, f"{int(n):,}"] for label, n in zip(labels, bands["orders"])],
+            hovertemplate="%{x}<br>%{customdata[0]} per order<br>%{customdata[1]} orders<extra></extra>",
+        )
+    )
+    _apply_clean_layout(fig, title, height=340)
+    _zero_line(fig)
+    fig.update_xaxes(title_text="Order time (IST)", type="category")
+    if len(vals):
+        fig.update_yaxes(range=_padded_range(vals.min(), vals.max()))
+    return fig
+
+
+def chart_night_forecast(forecast: dict) -> go.Figure:
+    hist, now, fee = forecast["history"], forecast["current_mix"], forecast["all_pay_fee"]
+    last = hist[-1]
+    ahead = [last["week"], *forecast["weeks"]]
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=forecast["weeks"] + forecast["weeks"][::-1],
+            y=[now["weekly_high"]] * len(forecast["weeks"]) + [now["weekly_low"]] * len(forecast["weeks"]),
+            mode="lines", fill="toself", fillcolor="rgba(59,79,216,0.12)", line=dict(width=0), hoverinfo="skip", name="95% range, today's mix",
+        )
+    )
+    for key, scenario, name, color in [("all_pay_estimate", fee, "Everyone pays ₹25 (estimate)", DAY_COLOR), ("night_orders", now, "Today's mix", NIGHT_COLOR)]:
+        fig.add_trace(
+            go.Scatter(
+                x=[h["week"] for h in hist], y=[h[key] for h in hist], mode="lines+markers", name=name,
+                line=dict(color=color, width=2), marker=dict(size=8, line=dict(color=SURFACE, width=2)),
+                hovertemplate=f"Week %{{x}}<br>{name}: %{{y:,.0f}} orders<extra></extra>",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=ahead, y=[last[key]] + [scenario["weekly_orders"]] * len(forecast["weeks"]), mode="lines", showlegend=False,
+                line=dict(color=color, width=2, dash="dash"),
+                hovertemplate=f"Week %{{x}} forecast<br>{name}: %{{y:,.0f}} orders<extra></extra>",
+            )
+        )
+    _apply_clean_layout(fig, "Night orders per week, with a 4-week forecast (dashed)", height=380, legend=True)
+    top = max(max(h["night_orders"] for h in hist), now["weekly_high"])
+    fig.update_xaxes(title_text="Week", dtick=1)
+    fig.update_yaxes(range=[0, top * 1.12], tickformat=",")
+    return fig
+
+
+def chart_weekly_cm(df: pd.DataFrame, title: str = "Official CM per order by week (₹)") -> go.Figure:
     wk = df.groupby(["week_num", "day_night"], as_index=False).agg(orders=("orders", "sum"), official_cm=("official_cm", "sum"))
     wk["cm_per_order"] = wk["official_cm"] / wk["orders"]
     fig = go.Figure()
@@ -275,7 +329,7 @@ def chart_weekly_cm(df: pd.DataFrame) -> go.Figure:
                     customdata=labels, hovertemplate=f"Week %{{x}}<br>{name}: %{{customdata}} per order<extra></extra>",
                 )
             )
-    _apply_clean_layout(fig, "Official CM per order by week (₹)", height=340, legend=True)
+    _apply_clean_layout(fig, title, height=340, legend=True)
     _zero_line(fig)
     if not wk.empty:
         fig.update_yaxes(range=_padded_range(wk["cm_per_order"].min(), wk["cm_per_order"].max()))

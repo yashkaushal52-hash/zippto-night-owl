@@ -34,6 +34,21 @@ def _df_to_markdown(df: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
+def _hour_band_table(df: pd.DataFrame) -> str:
+    names = {
+        "hour_band": "Hour band (IST)", "orders": "Orders", "gmv_per_order_inr": "GMV", "discount_per_order_inr": "Discount",
+        "delivery_fee_per_order_inr": "Delivery fee", "net_revenue_per_order_inr": "Net revenue", "rider_cost_per_order_inr": "Rider cost",
+        "packaging_cost_per_order_inr": "Packaging", "variable_cm_per_order_inr": "Variable CM",
+        "night_store_cost_per_order_inr": "Night store cost", "cm_per_order_inr": "Contribution margin",
+    }
+    return _df_to_markdown(df.loc[df["city"] == "All cities", list(names)].rename(columns=names))
+
+
+def _hour_band_city_table(df: pd.DataFrame) -> str:
+    wide = df.pivot(index="city", columns="hour_band", values="cm_per_order_inr").reset_index()
+    return _df_to_markdown(wide.rename(columns={"city": "City"}).rename_axis(columns=None))
+
+
 def run_unit_economics(duckdb_path: Path | None = None) -> dict[str, Any]:
     db_path = duckdb_path or (PROCESSED_DATA_DIR / "zippto_night_owl.duckdb")
     UE_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -44,6 +59,7 @@ def run_unit_economics(duckdb_path: Path | None = None) -> dict[str, Any]:
         "by_store": "ue_by_store.sql",
         "by_week": "ue_by_week.sql",
         "by_experiment_group": "ue_by_experiment_group.sql",
+        "by_hour_band": "ue_by_hour_band.sql",
         "reconciliation": "ue_reconciliation.sql",
     }
 
@@ -184,25 +200,40 @@ Contribution Margin = Net Revenue - rider_cost - packaging_cost - allocated_nigh
 
 ---
 
-## 4. Unit Economics by City (Since Launch)
+## 4. Unit Economics by Hour Band (Since Launch)
+
+Margin build-up per order: GMV → net revenue after discounts → minus rider, packaging and night store cost.
+
+{_hour_band_table(dfs["by_hour_band"])}
+
+- **Are night orders margin-positive?** Only before the store cost. The `00:00–03:59` band earns `+₹{avg_var_cm_night:,.2f}` per order before the night store cost and `-₹{abs(night['cm_per_order_inr']):,.2f}` after it. It is the only band that loses money.
+- **No orders fall between 04:00 and 05:59**, when stores are closed.
+
+### Margin per Order by Hour Band and City (₹)
+
+{_hour_band_city_table(dfs["by_hour_band"])}
+
+---
+
+## 5. Unit Economics by City (Since Launch)
 
 {_df_to_markdown(dfs["by_city"])}
 
 ---
 
-## 5. Unit Economics by Store (Since Launch — Night-Enabled Night Performance & All Day Stores)
+## 6. Unit Economics by Store (Since Launch — Night-Enabled Night Performance & All Day Stores)
 
 {_df_to_markdown(dfs["by_store"])}
 
 ---
 
-## 6. Unit Economics by Week (All 16 Weeks)
+## 7. Unit Economics by Week (All 16 Weeks)
 
 {_df_to_markdown(dfs["by_week"])}
 
 ---
 
-## 7. Unit Economics by Experiment Group (Since Launch)
+## 8. Unit Economics by Experiment Group (Since Launch)
 
 {_df_to_markdown(dfs["by_experiment_group"])}
 
@@ -210,7 +241,7 @@ Contribution Margin = Net Revenue - rider_cost - packaging_cost - allocated_nigh
 
 ---
 
-## 8. Financial Reconciliation (All 16 Weeks)
+## 9. Financial Reconciliation (All 16 Weeks)
 
 {_df_to_markdown(dfs["reconciliation"])}
 

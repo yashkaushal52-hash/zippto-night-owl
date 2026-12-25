@@ -13,7 +13,7 @@ from pathlib import Path
 
 import duckdb
 
-from src.config import PROCESSED_DATA_DIR, PROJECT_ROOT, REPORTS_DIR
+from src.config import PROCESSED_DATA_DIR, PROJECT_ROOT, REPORTS_DIR, hour_band_sql
 
 DASHBOARD_DATA_DIR = PROJECT_ROOT / "dashboard" / "data"
 
@@ -38,21 +38,22 @@ def build_assets(duckdb_path: Path | None = None) -> dict[str, int]:
                     night_enabled,
                     day_night,
                     is_night,
+                    {hour_band_sql()} AS hour_band,
                     experiment_group,
                     COUNT(*)::BIGINT AS orders,
-                    SUM(gmv) AS gross_gmv,
-                    SUM(discount) AS discount,
-                    SUM(delivery_fee) AS delivery_fee,
-                    SUM(refund_amount_abs) AS refunded_gmv,
+                    ROUND(SUM(gmv), 4) AS gross_gmv,
+                    ROUND(SUM(discount), 4) AS discount,
+                    ROUND(SUM(delivery_fee), 4) AS delivery_fee,
+                    ROUND(SUM(refund_amount_abs), 4) AS refunded_gmv,
                     SUM(CASE WHEN has_refund THEN 1 ELSE 0 END)::BIGINT AS refunded_orders,
-                    SUM(net_revenue) AS net_revenue,
-                    SUM(rider_cost) AS rider_cost,
-                    SUM(packaging_cost) AS packaging_cost,
-                    SUM(allocated_night_store_cost) AS allocated_night_store_cost,
-                    SUM(net_revenue - rider_cost - packaging_cost) AS variable_cm,
-                    SUM(contribution_margin) AS official_cm,
-                    SUM(contribution_margin_refund_adj) AS refund_adj_cm,
-                    SUM(contribution_margin - refund_amount_abs) AS full_refund_stress_cm,
+                    ROUND(SUM(net_revenue), 4) AS net_revenue,
+                    ROUND(SUM(rider_cost), 4) AS rider_cost,
+                    ROUND(SUM(packaging_cost), 4) AS packaging_cost,
+                    ROUND(SUM(allocated_night_store_cost), 4) AS allocated_night_store_cost,
+                    ROUND(SUM(net_revenue - rider_cost - packaging_cost), 4) AS variable_cm,
+                    ROUND(SUM(contribution_margin), 4) AS official_cm,
+                    ROUND(SUM(contribution_margin_refund_adj), 4) AS refund_adj_cm,
+                    ROUND(SUM(contribution_margin - refund_amount_abs), 4) AS full_refund_stress_cm,
                     SUM(CASE WHEN delivered_minutes <= promised_minutes THEN 1 ELSE 0 END)::BIGINT AS on_time_orders,
                     SUM(CASE WHEN delivered_minutes < promised_minutes THEN 1 ELSE 0 END)::BIGINT AS strictly_faster_orders,
                     SUM(CASE WHEN delivered_minutes = promised_minutes THEN 1 ELSE 0 END)::BIGINT AS boundary_orders,
@@ -61,8 +62,8 @@ def build_assets(duckdb_path: Path | None = None) -> dict[str, int]:
                     SUM(delivered_minutes) AS sum_delivered_minutes,
                     SUM(promised_minutes) AS sum_promised_minutes
                 FROM clean_delivered_orders
-                GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9
-                ORDER BY 1, 4, 5, 7, 9
+                GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+                ORDER BY 1, 4, 5, 9, 10
             ) TO '{fact_daily_pq}' (FORMAT PARQUET, COMPRESSION ZSTD);
             """
         )
@@ -78,12 +79,13 @@ def build_assets(duckdb_path: Path | None = None) -> dict[str, int]:
                     city,
                     store_id,
                     day_night,
+                    {hour_band_sql()} AS hour_band,
                     experiment_group,
                     CAST(delivered_minutes AS INTEGER) AS delivered_minutes,
                     COUNT(*)::BIGINT AS orders
                 FROM clean_delivered_orders
-                GROUP BY 1, 2, 3, 4, 5, 6, 7
-                ORDER BY 1, 2, 3, 4, 5, 6, 7
+                GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
+                ORDER BY 1, 2, 3, 4, 5, 6, 7, 8
             ) TO '{hist_pq}' (FORMAT PARQUET, COMPRESSION ZSTD);
             """
         )
@@ -112,16 +114,45 @@ def build_assets(duckdb_path: Path | None = None) -> dict[str, int]:
         stores_pq = (DASHBOARD_DATA_DIR / "dim_stores.parquet").resolve().as_posix().replace("'", "''")
         con.execute(f"COPY dim_stores TO '{stores_pq}' (FORMAT PARQUET, COMPRESSION ZSTD);")
 
+        # 5. Repeat customers. Customers can't be added up across weeks, hours or stores, so each
+        # selectable slice is counted here. Only counts are saved, never customer IDs.
+        repeat_pq = (DASHBOARD_DATA_DIR / "repeat_rates.parquet").resolve().as_posix().replace("'", "''")
+        con.execute(
+            f"""
+            COPY (
+                WITH orders AS (
+                    SELECT
+                        customer_id, experiment_group, city, store_id, day_night, {hour_band_sql()} AS hour_band, is_post_launch,
+                        1 + CAST(FLOOR(DATEDIFF('day', DATE '2026-08-03', CAST(order_date_ist AS DATE)) / 7.0) AS INTEGER) AS week_num
+                    FROM clean_delivered_orders
+                ),
+                per_customer AS (
+                    SELECT place, weeks, segment, experiment_group, customer_id, COUNT(*) AS n
+                    FROM orders,
+                        UNNEST([city, store_id]) AS p(place),
+                        UNNEST(['all', CASE WHEN is_post_launch THEN 'post' ELSE 'pre' END, CAST(week_num AS VARCHAR)]) AS w(weeks),
+                        UNNEST(['all', day_night, hour_band]) AS s(segment)
+                    GROUP BY 1, 2, 3, 4, 5
+                )
+                SELECT place, weeks, segment, experiment_group, COUNT(*)::BIGINT AS customers, COUNT(*) FILTER (WHERE n >= 2)::BIGINT AS repeat_customers
+                FROM per_customer
+                GROUP BY 1, 2, 3, 4
+                ORDER BY 1, 2, 3, 4
+            ) TO '{repeat_pq}' (FORMAT PARQUET, COMPRESSION ZSTD);
+            """
+        )
+
         row_counts = {
             "fact_daily_slice": int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{fact_daily_pq}')").fetchone()[0]),
             "delivery_time_hist": int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{hist_pq}')").fetchone()[0]),
             "night_store_spine": int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{spine_pq}')").fetchone()[0]),
+            "repeat_rates": int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{repeat_pq}')").fetchone()[0]),
             "dim_stores": int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{stores_pq}')").fetchone()[0]),
         }
     finally:
         con.close()
 
-    # 5. Copy compact Phase 3 summaries & small CSVs into dashboard/data/ so the dashboard
+    # 6. Copy compact Phase 3 summaries & small CSVs into dashboard/data/ so the dashboard
     # works cleanly from a standalone deploy even without data/processed/.
     # Sanitize local filesystem path before embedding audit metadata in public bundle
     pipe_audit = json.loads((PROCESSED_DATA_DIR / "pipeline_audit.json").read_text(encoding="utf-8"))
@@ -134,6 +165,7 @@ def build_assets(duckdb_path: Path | None = None) -> dict[str, int]:
         "business_questions": json.loads((REPORTS_DIR / "business_question_results" / "all_answers.json").read_text(encoding="utf-8")),
         "unit_economics": json.loads((REPORTS_DIR / "unit_economics_results" / "unit_economics_summary.json").read_text(encoding="utf-8")),
         "experiment": json.loads((REPORTS_DIR / "experiment_results" / "experiment_summary.json").read_text(encoding="utf-8")),
+        "bonus": json.loads((REPORTS_DIR / "bonus_results" / "bonus_summary.json").read_text(encoding="utf-8")),
         "audit": json.loads((REPORTS_DIR / "phase3_audit_results.json").read_text(encoding="utf-8")),
     }
     (DASHBOARD_DATA_DIR / "dashboard_summaries.json").write_text(

@@ -61,7 +61,7 @@ Note: pre-launch active % differs slightly (`85.77%` control vs `86.82%` free_de
 
 ## 3. Causal Treatment Effects (`free_delivery` vs `control`)
 
-Every metric uses the **customer** as the independent experimental unit (never individual orders).
+Every metric uses the **customer** as the independent experimental unit (never individual orders). Order value is the one metric measured per order placed rather than per assigned customer.
 
 | label | control | treatment | abs_diff | pct_lift | ci95_low | ci95_high | p_value | method |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -77,10 +77,13 @@ Every metric uses the **customer** as the independent experimental unit (never i
 | Night refund-adj CM (allocated fixed cost, INR) per assigned customer | -7.2620 | -26.6898 | -19.4278 | N/A (loss +267.5%) | -20.8017 | -18.0621 | 0.0000 | welch_t_and_customer_bootstrap_B5000 |
 | Total variable CM (night+day, INR) per assigned customer | 371.8357 | 364.3706 | -7.4650 | -2.01% | -13.7596 | -1.3196 | 0.0204 | welch_t_and_customer_bootstrap_B5000 |
 | Total official CM (night+day, INR) per assigned customer | 326.1314 | 311.9727 | -14.1587 | -4.34% | -20.4133 | -7.9809 | 0.0000 | welch_t_and_customer_bootstrap_B5000 |
+| Night order value (GMV per order placed, INR) | 474.5427 | 475.5359 | 0.9932 | +0.21% | -4.1195 | 6.1269 | 0.7081 | customer_clustered_z_and_bootstrap_B5000 |
+| Day order value (GMV per order placed, INR) | 574.0347 | 576.5433 | 2.5086 | +0.44% | -0.3303 | 5.3682 | 0.0800 | customer_clustered_z_and_bootstrap_B5000 |
 
 Key highlights:
 - **Night orders per assigned customer**: `0.650129` (control) → `0.746706` (free_delivery), **`+14.85%` lift** (95% bootstrap CI for diff: `[+0.0678, +0.1262]`, `p = 1.661e-10`).
 - **Night conversion rate**: `21.18%` → `21.53%` (`+0.35 pp`, `p = 0.3773` — **NOT statistically significant**).
+- **Night order value (AOV)**: `₹474.54` → `₹475.54` (`+0.99`, 95% CI `[-4.12, +6.13]`, `p = 0.7081`). No significant change in basket size. Measured among orders placed, with customers resampled as whole units.
 - **Day-order cannibalization check**: Day orders per assigned customer moved `+0.0326` (`+0.95%`, `p = 0.2752` — not statistically significant (no evidence of day-order cannibalization)).
 - **Night variable CM per assigned customer (TRUE incremental impact, excl. shared fixed cost allocation)**: **`₹-12.48`** (`95% CI: [₹-14.14, ₹-10.75]`, `p = 5.503e-48`).
 - **Night official CM per assigned customer (allocated shared fixed store-night cost)**: `₹-19.17` (`95% CI: [₹-20.50, ₹-17.88]`, `p = 4.881e-174`).

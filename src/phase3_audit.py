@@ -192,7 +192,7 @@ def compare_with_saved(payload: dict[str, Any], bq: dict[str, Any], ue: dict[str
     saved_effects = {e["metric"]: e for e in exp["effects"]}
     for mine, theirs in (
         ("converted_night", "converted_night"), ("night_orders", "night_orders"), ("day_orders", "day_orders"),
-        ("night_var_cm", "night_cm_variable"), ("night_off_cm", "night_cm"), ("total_var_cm", "total_cm_variable"),
+        ("night_var_cm", "night_cm_variable"), ("night_off_cm", "night_cm"), ("total_var_cm", "total_cm_variable"), ("night_aov", "night_aov"),
     ):
         ours, saved = payload["indep_effects"][mine], saved_effects[theirs]
         check(f"Effect {theirs}", ours["diff"], saved["abs_diff"], 1e-6)
@@ -201,6 +201,19 @@ def compare_with_saved(payload: dict[str, Any], bq: dict[str, Any], ue: dict[str
         check(f"Effect {theirs} CI low", ours["ci_lo"], saved["ci95_low"], 0.05 * width)
         check(f"Effect {theirs} CI high", ours["ci_hi"], saved["ci95_high"], 0.05 * width)
     return checks
+
+
+def _indep_order_value(t: pd.DataFrame, c: pd.DataFrame, seed: int = 2026, n_boot: int = 4000) -> dict[str, float]:
+    """Average order value per group, resampling whole customers."""
+    rng = np.random.default_rng(seed)
+    values, boots = [], []
+    for frame in (t, c):
+        gmv, orders = frame["night_gmv"].to_numpy(float), frame["night_orders"].to_numpy(float)
+        values.append(gmv.sum() / orders.sum())
+        weights = [np.bincount(rng.integers(0, len(gmv), len(gmv)), minlength=len(gmv)) for _ in range(n_boot)]
+        boots.append(np.array([(w @ gmv) / (w @ orders) for w in weights]))
+    lo, hi = np.percentile(boots[0] - boots[1], [2.5, 97.5])
+    return {"c": float(values[1]), "t": float(values[0]), "diff": float(values[0] - values[1]), "ci_lo": float(lo), "ci_hi": float(hi)}
 
 
 def main() -> None:
@@ -275,6 +288,7 @@ def main() -> None:
     # Fast vectorized merge across all 42,000 assigned users (zero-order users included)
     pn_agg = post_night.groupby("customer_id", as_index=False).agg(
         night_orders=("order_id", "count"),
+        night_gmv=("gmv", "sum"),
         night_net_rev=("net_rev", "sum"),
         night_var_cm=("var_cm", "sum"),
         night_off_cm=("official_cm", "sum"),
@@ -290,7 +304,7 @@ def main() -> None:
         pre_gmv=("gmv", "sum"),
     )
     exp_u = raw_exp.merge(pn_agg, on="customer_id", how="left").merge(pt_agg, on="customer_id", how="left").merge(pre_agg, on="customer_id", how="left")
-    for col in ("night_orders", "night_net_rev", "night_var_cm", "night_off_cm", "night_fee", "total_orders", "total_var_cm", "total_off_cm", "pre_orders", "pre_gmv"):
+    for col in ("night_orders", "night_gmv", "night_net_rev", "night_var_cm", "night_off_cm", "night_fee", "total_orders", "total_var_cm", "total_off_cm", "pre_orders", "pre_gmv"):
         exp_u[col] = exp_u[col].fillna(0.0)
     exp_u["day_orders"] = exp_u["total_orders"] - exp_u["night_orders"]
     exp_u["conv_night"] = (exp_u["night_orders"] >= 1).astype(int)
@@ -308,6 +322,7 @@ def main() -> None:
         "night_var_cm": _indep_boot_welch(t_u["night_var_cm"].to_numpy(), c_u["night_var_cm"].to_numpy()),
         "night_off_cm": _indep_boot_welch(t_u["night_off_cm"].to_numpy(), c_u["night_off_cm"].to_numpy()),
         "total_var_cm": _indep_boot_welch(t_u["total_var_cm"].to_numpy(), c_u["total_var_cm"].to_numpy()),
+        "night_aov": _indep_order_value(t_u.loc[t_u["night_orders"] > 0], c_u.loc[c_u["night_orders"] > 0]),
     }
 
     # Pre-launch active-rate imbalance sensitivity:

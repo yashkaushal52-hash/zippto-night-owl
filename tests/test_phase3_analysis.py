@@ -14,7 +14,8 @@ import duckdb
 import pandas as pd
 import pytest
 
-from src.config import PROCESSED_DATA_DIR, PROJECT_ROOT, REPORTS_DIR, SQL_DIR
+from src.bonus_analysis import backtest, night_user_habit
+from src.config import HOUR_BANDS, PROCESSED_DATA_DIR, PROJECT_ROOT, REPORTS_DIR, SQL_DIR
 from src.phase3_audit import compare_with_saved
 
 ANALYSIS_SQL_DIR = SQL_DIR / "analysis"
@@ -226,3 +227,69 @@ def test_repeat_rate_is_not_confused_with_its_lift() -> None:
     text = (REPORTS_DIR / "experiment_analysis.md").read_text(encoding="utf-8")
     assert "`+7.59%` repeat rate" not in text
     assert "rose from `17.63%` to `18.97%`" in text
+
+
+# --- Hour bands, order value, bonus analyses ---
+
+
+def test_hour_band_sql_matches_config_and_official_margins() -> None:
+    sql = (ANALYSIS_SQL_DIR / "ue_by_hour_band.sql").read_text(encoding="utf-8")
+    for label, end in HOUR_BANDS[:-1]:
+        assert f"WHEN order_hour_ist < {end} THEN '{label}'" in sql
+    df = _query("ue_by_hour_band.sql")
+    total = df.loc[df["city"] == "All cities"].set_index("hour_band")
+    by_city = df.loc[df["city"] != "All cities"].groupby("hour_band")
+
+    assert total.loc["00:00–03:59", "orders"] == 29343
+    assert total.loc["00:00–03:59", "cm_per_order_inr"] == -21.52
+    assert (total.drop("00:00–03:59")["cm_per_order_inr"] > 0).all()
+    assert abs(total["total_cm_inr"].sum() - (14030313.76 - 631513.43)) < 0.1
+    pd.testing.assert_series_equal(by_city["orders"].sum(), total["orders"], check_names=False)
+    assert (by_city["total_cm_inr"].sum() - total["total_cm_inr"]).abs().max() < 0.1
+    q7 = _query("q07_city_most_negative_night_cm.sql").set_index("city")["contribution_margin_per_night_order_inr"]
+    night = df.loc[(df["hour_band"] == "00:00–03:59") & (df["city"] != "All cities")].set_index("city")["cm_per_order_inr"]
+    pd.testing.assert_series_equal(night.sort_index(), q7.sort_index(), check_names=False)
+
+
+def test_order_value_effect_reconciles_and_is_not_significant() -> None:
+    effects = {e["metric"]: e for e in json.loads((EXP_RESULTS_DIR / "experiment_summary.json").read_text(encoding="utf-8"))["effects"]}
+    orders = pd.read_csv(EXP_RESULTS_DIR / "exp_order_level_aov_and_costs.csv").set_index(["experiment_group", "day_night"])["aov_gmv_inr"]
+    for metric, segment in (("night_aov", "night"), ("day_aov", "day")):
+        e = effects[metric]
+        assert abs(e["control"] - orders["control", segment]) < 0.01
+        assert abs(e["treatment"] - orders["free_delivery", segment]) < 0.01
+        assert e["ci95_low"] < 0 < e["ci95_high"] and e["p_value"] > 0.05
+
+
+def test_bonus_habit_and_forecast() -> None:
+    s = json.loads((REPORTS_DIR / "bonus_results" / "bonus_summary.json").read_text(encoding="utf-8"))
+    fresh = night_user_habit(_query("bonus_night_users_day_orders.sql"))
+    assert fresh["night_users"]["customers"] == 8968
+    assert fresh["night_users"]["customers"] + fresh["other_customers"]["customers"] == 42000
+    assert s["habit"]["after_launch"]["diff"] == pytest.approx(fresh["after_launch"]["diff"])
+
+    f = s["forecast"]
+    assert f["weeks"] == [17, 18, 19, 20]
+    assert sum(h["night_orders"] for h in f["history"]) == 29343
+    recent = [h["night_orders"] for h in f["history"][-4:]]
+    assert f["current_mix"]["weekly_orders"] == pytest.approx(sum(recent) / 4)
+    for scenario in (f["current_mix"], f["all_pay_fee"]):
+        assert scenario["weekly_low"] < scenario["weekly_orders"] < scenario["weekly_high"]
+        expected = 4 * (scenario["weekly_orders"] * scenario["variable_cm_per_order"] - 16 * 7 * 2300)
+        assert scenario["horizon_margin"] == pytest.approx(expected)
+
+
+def test_backtest_prefers_the_right_method_on_known_patterns() -> None:
+    line = backtest(pd.Series(range(100, 180, 10)).to_numpy(float))
+    assert line["Straight-line trend"] == pytest.approx(0, abs=1e-6)
+    flat = backtest(pd.Series([50.0] * 8).to_numpy())
+    assert max(flat.values()) == pytest.approx(0, abs=1e-6)
+
+
+def test_ai_judgment_and_memo_cover_the_brief() -> None:
+    ai = (REPORTS_DIR / "ai_judgment.md").read_text(encoding="utf-8")
+    for heading in ("## Where AI helped", "## How the work was checked", "## One place AI was wrong"):
+        assert heading in ai
+    memo = (REPORTS_DIR / "cfo_memo.md").read_text(encoding="utf-8")
+    for heading in ("## Decision", "## Three pieces of evidence", "## Risks"):
+        assert heading in memo

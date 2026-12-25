@@ -33,6 +33,7 @@ class DashboardData:
     exp_pre_launch_balance: pd.DataFrame
     exp_order_level_aov: pd.DataFrame
     q08_repeat: pd.DataFrame
+    repeat_rates: pd.DataFrame
 
 
 def load_dashboard_data(data_dir: Path | None = None) -> DashboardData:
@@ -42,7 +43,9 @@ def load_dashboard_data(data_dir: Path | None = None) -> DashboardData:
     fact_daily["order_date"] = pd.to_datetime(fact_daily["order_date"]).dt.date
 
     delivery_hist = pd.read_parquet(d / "delivery_time_hist.parquet")
-    delivery_hist["order_date"] = pd.to_datetime(delivery_hist["order_date"]).dt.date
+    hist_dates = pd.to_datetime(delivery_hist["order_date"])
+    delivery_hist["week_num"] = (hist_dates - hist_dates.min()).dt.days // 7 + 1
+    delivery_hist["order_date"] = hist_dates.dt.date
     night_spine = pd.read_parquet(d / "night_store_spine.parquet")
     night_spine["night_date"] = pd.to_datetime(night_spine["night_date"]).dt.date
 
@@ -63,6 +66,7 @@ def load_dashboard_data(data_dir: Path | None = None) -> DashboardData:
         exp_pre_launch_balance=pd.read_csv(d / "exp_pre_launch_balance.csv"),
         exp_order_level_aov=pd.read_csv(d / "exp_order_level_aov_and_costs.csv"),
         q08_repeat=pd.read_csv(d / "q08_night_repeat_rate.csv"),
+        repeat_rates=pd.read_parquet(d / "repeat_rates.parquet"),
     )
 
 
@@ -75,6 +79,8 @@ def apply_fact_filters(
     date_range: tuple[date, date] | None = None,
     day_night: str = "All",
     experiment_group: str = "All",
+    weeks: list[int] | None = None,
+    hour_bands: list[str] | None = None,
 ) -> pd.DataFrame:
     """Apply interactive sidebar filters consistently to `fact_daily`."""
     out = df
@@ -105,6 +111,12 @@ def apply_fact_filters(
     if experiment_group in ("control", "free_delivery"):
         out = out.loc[out["experiment_group"] == experiment_group]
 
+    # An empty or missing list means "no restriction"
+    if weeks:
+        out = out.loc[out["week_num"].isin(weeks)]
+    if hour_bands:
+        out = out.loc[out["hour_band"].isin(hour_bands)]
+
     return out.copy()
 
 
@@ -117,6 +129,8 @@ def apply_hist_filters(
     date_range: tuple[date, date] | None = None,
     day_night: str = "All",
     experiment_group: str = "All",
+    weeks: list[int] | None = None,
+    hour_bands: list[str] | None = None,
 ) -> pd.DataFrame:
     """Apply the same filters as `apply_fact_filters` to the delivery-time distribution."""
     out = df
@@ -147,6 +161,12 @@ def apply_hist_filters(
     if experiment_group in ("control", "free_delivery"):
         out = out.loc[out["experiment_group"] == experiment_group]
 
+    # An empty or missing list means "no restriction"
+    if weeks:
+        out = out.loc[out["week_num"].isin(weeks)]
+    if hour_bands:
+        out = out.loc[out["hour_band"].isin(hour_bands)]
+
     return out.copy()
 
 
@@ -156,8 +176,9 @@ def apply_spine_filters(
     cities: list[str] | None = None,
     stores: list[str] | None = None,
     date_range: tuple[date, date] | None = None,
+    weeks: list[int] | None = None,
 ) -> pd.DataFrame:
-    """Apply city/store/date filters to the complete night store spine."""
+    """Apply city, store, date and week filters to the complete night store spine."""
     out = spine
     if cities is not None:
         if len(cities) == 0:
@@ -172,6 +193,9 @@ def apply_spine_filters(
     if date_range is not None and len(date_range) == 2:
         start_d, end_d = date_range
         out = out.loc[(out["night_date"] >= start_d) & (out["night_date"] <= end_d)]
+
+    if weeks:
+        out = out.loc[out["week_num"].isin(weeks)]
 
     return out.copy()
 
@@ -296,3 +320,49 @@ def compute_subsidy_impact(experiment: dict[str, Any]) -> dict[str, dict[str, fl
         }
         for name, users in populations.items()
     }
+
+
+PERIOD_WEEKS = {"Since Launch (Weeks 9–16)": "post", "Pre-Launch (Weeks 1–8)": "pre", "All 16 Weeks": "all"}
+SEGMENTS = {"All": "all", "Night (00:00–03:59 IST)": "night", "Day (06:00–23:59 IST)": "day"}
+
+
+def compute_repeat_rate(
+    repeat: pd.DataFrame,
+    *,
+    places: list[str],
+    period: str = "Since Launch (Weeks 9–16)",
+    weeks: list[int] | None = None,
+    day_night: str = "All",
+    hour_bands: list[str] | None = None,
+    experiment_group: str = "All",
+) -> float | None:
+    """Share of customers in a slice with 2+ orders, or None when it can't be counted.
+
+    `places` holds either cities or one store. Each customer belongs to one city, so cities
+    can be added up. Several stores, weeks or hour bands can't, because the same customer
+    may appear in more than one.
+    """
+    stores = [p for p in places if p.startswith("S") and p[-2:].isdigit()]
+    if not places or (stores and len(places) > 1) or len(weeks or []) > 1 or len(hour_bands or []) > 1:
+        return None
+    scope = str(weeks[0]) if weeks else PERIOD_WEEKS[period]
+    segment = hour_bands[0] if hour_bands else SEGMENTS[day_night]
+    sel = repeat.loc[(repeat["weeks"] == scope) & (repeat["segment"] == segment) & repeat["place"].isin(places)]
+    if experiment_group != "All":
+        sel = sel.loc[sel["experiment_group"] == experiment_group]
+    customers = sel["customers"].sum()
+    return 100.0 * float(sel["repeat_customers"].sum()) / float(customers) if customers else None
+
+
+def kpis_by(df: pd.DataFrame, column: str) -> pd.DataFrame:
+    """Orders, GMV, order value, margin per order and on-time rate for each value of a column."""
+    out = df.groupby(column, as_index=False).agg(
+        orders=("orders", "sum"), gmv=("gross_gmv", "sum"), discount=("discount", "sum"), net_revenue=("net_revenue", "sum"),
+        rider_cost=("rider_cost", "sum"), packaging_cost=("packaging_cost", "sum"),
+        store_cost=("allocated_night_store_cost", "sum"), official_cm=("official_cm", "sum"), on_time=("on_time_orders", "sum"),
+    )
+    out["order_value"] = out["gmv"] / out["orders"]
+    out["on_time_pct"] = 100.0 * out["on_time"] / out["orders"]
+    for total in ("discount", "net_revenue", "rider_cost", "packaging_cost", "store_cost", "official_cm"):
+        out[f"{total}_each"] = out[total] / out["orders"]
+    return out

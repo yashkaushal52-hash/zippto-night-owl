@@ -11,14 +11,27 @@ Analytics pipeline, SQL audit suite, one-page CFO memo and interactive Streamlit
 - Free delivery raised night orders by **14.85%**, but the lift had gone by week 16 and margin fell by **₹12.48 per user**.
 - **Recommendation:** stop blanket free night delivery and keep the ₹25 fee.
 
+## Where to Find Each Requirement
+
+| Requirement | Where |
+|---|---|
+| M1 Data quality | [Data quality report](reports/data_quality_report.md); dashboard tab *Data Quality & Methods* |
+| M2 Unit economics by hour band and city | [Unit economics](reports/unit_economics.md); dashboard tab *Unit Economics* |
+| M3 The 12 questions with queries | [Answers](reports/business_questions.md); [queries](sql/analysis/) |
+| M4 Experiment readout | [Experiment analysis](reports/experiment_analysis.md); dashboard tab *Free-Delivery Experiment* |
+| M5 Dashboard | [Live dashboard](https://zippto-night-owl-eclc3yvqiedrmsz2uv5vol.streamlit.app/) |
+| M6 CFO memo | [CFO memo](reports/cfo_memo.md) |
+| M7 AI judgment | [AI judgment](reports/ai_judgment.md) |
+| Bonus: day orders of night users, 4-week forecast | [Bonus analysis](reports/bonus_analysis.md); dashboard tab *Habit & Forecast* |
+
 ## Tech Stack
 - **Python 3.14**, **Pandas**, **NumPy**, **SciPy**
 - **DuckDB & SQL**
-- **Pytest** (69 automated tests covering cleaning, economics, experiment results, reports and the dashboard)
-- **Streamlit & Plotly** (executive dashboard backed by a compact, pre-aggregated data bundle of about 600 KB)
+- **Pytest** (85 automated tests covering cleaning, economics, experiment results, reports and the dashboard)
+- **Streamlit & Plotly** (executive dashboard backed by a compact, pre-aggregated data bundle of about 1.3 MB)
 
 ## Key Deliverables
-- **Executive Dashboard**: [`dashboard/app.py`](dashboard/app.py) — 7 interactive tabs (Executive Overview, Night vs Day, Unit Economics, City & Store, Free-Delivery Experiment, Refunds, Data Quality & Methods)
+- **Executive Dashboard**: [`dashboard/app.py`](dashboard/app.py) — 8 interactive tabs (Executive Overview, Night vs Day, Unit Economics, City & Store, Free-Delivery Experiment, Refunds, Habit & Forecast, Data Quality & Methods)
 - **Project Report (PDF)**: [`reports/zippto_night_owl_report.pdf`](reports/zippto_night_owl_report.pdf) — all 12 answers, the CFO memo and the queries in one document
 - **One-Page CFO Memo**: [`reports/cfo_memo.md`](reports/cfo_memo.md)
 - **12 Business Questions (+ SQL & CSVs)**: [`reports/business_questions.md`](reports/business_questions.md) & [`sql/analysis/`](sql/analysis/)
@@ -40,7 +53,7 @@ zippto-night-owl/
 │   ├── data_loader.py                  # Path-portable loader, filters & KPI helpers
 │   ├── formatting.py                   # Rupee and number formatting
 │   ├── requirements.txt                # Minimal runtime deps for Streamlit Cloud
-│   └── data/                           # Compact (~600 KB) Parquet/JSON deployment bundle
+│   └── data/                           # Compact (~1.3 MB) Parquet/JSON deployment bundle
 ├── data/
 │   ├── raw/                            # Intentionally empty (raw files live at ZIPPTO_RAW_DATA_DIR)
 │   └── processed/                      # Local DuckDB & Parquet outputs (gitignored)
@@ -57,11 +70,12 @@ zippto-night-owl/
 │   ├── business_questions.py           # Phase 3 Q1-Q12 runner
 │   ├── unit_economics.py               # Phase 3 unit economics runner
 │   ├── experiment_analysis.py          # Phase 3 SRM & customer-level inference runner
+│   ├── bonus_analysis.py               # Day orders of night users and 4-week forecast
 │   ├── phase3_audit.py                 # Independent raw-data recomputation audit
 │   └── build_dashboard_assets.py       # Builds compact dashboard/data/ bundle
 ├── sql/
 │   ├── 01_clean_pipeline.sql           # Standalone DuckDB cleaning reference
-│   └── analysis/                       # 22 standalone SQL queries (Q1-Q12, UE, Experiment)
+│   └── analysis/                       # 25 standalone SQL queries (Q1-Q12, UE, Experiment, Bonus)
 ├── reports/
 │   ├── cfo_memo.md                     # One-page CFO executive memo
 │   ├── data_quality_report.md
@@ -69,6 +83,8 @@ zippto-night-owl/
 │   ├── unit_economics.md
 │   ├── experiment_analysis.md
 │   ├── phase3_final_audit.md
+│   ├── ai_judgment.md                  # Where AI helped, how it was checked, where it was wrong
+│   ├── bonus_analysis.md
 │   ├── independent_project_audit.md    # Audit findings
 │   ├── final_submission_readiness.md   # Final checks and known limitations
 │   ├── deployment_readiness.md
@@ -128,6 +144,7 @@ python -m src.report_dq
 python -m src.business_questions
 python -m src.unit_economics
 python -m src.experiment_analysis
+python -m src.bonus_analysis
 python -m src.phase3_audit
 
 # Rebuild the dashboard data

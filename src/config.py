@@ -26,6 +26,15 @@ LAUNCH_IST: datetime = datetime(2026, 9, 28, 0, 0, 0, tzinfo=IST)
 LAUNCH_IST_STR: str = "2026-09-28 00:00:00"
 NIGHT_START_HOUR: int = 0   # inclusive (00:00 IST)
 NIGHT_END_HOUR: int = 4     # exclusive (03:59:59 IST)
+# Hour bands (IST): label and exclusive end hour. Must match sql/analysis/ue_by_hour_band.sql
+HOUR_BANDS: tuple[tuple[str, int], ...] = (
+    ("00:00–03:59", 4),
+    ("04:00–05:59", 6),
+    ("06:00–11:59", 12),
+    ("12:00–16:59", 17),
+    ("17:00–21:59", 22),
+    ("22:00–23:59", 24),
+)
 CLOSED_START_HOUR: int = 4  # inclusive (04:00 IST)
 CLOSED_END_HOUR: int = 6    # exclusive (05:59:59 IST)
 
@@ -53,6 +62,12 @@ EXPECTED_RAW_FILES: tuple[str, ...] = (
     "cost_sheet.json",
     "cost_rider_by_hour.csv",
 )
+
+
+def hour_band_sql(column: str = "order_hour_ist") -> str:
+    """SQL expression that maps an IST hour to its band label."""
+    cases = " ".join(f"WHEN {column} < {end} THEN '{label}'" for label, end in HOUR_BANDS)
+    return f"CASE {cases} END"
 
 
 def use_utf8_output() -> None:

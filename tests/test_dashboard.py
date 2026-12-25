@@ -30,6 +30,7 @@ from dashboard.data_loader import (
     apply_hist_filters,
     apply_spine_filters,
     compute_kpis,
+    compute_repeat_rate,
     compute_store_scorecard,
     compute_subsidy_impact,
     load_dashboard_data,
@@ -174,7 +175,7 @@ def test_streamlit_app_headless_startup() -> None:
     at = AppTest.from_file(str(app_path), default_timeout=30)
     at.run()
     assert not at.exception, f"Streamlit app raised exception: {at.exception}"
-    assert len(at.tabs) == 7
+    assert len(at.tabs) == 8
 
 
 def test_no_hardcoded_windows_paths_in_dashboard() -> None:
@@ -348,7 +349,7 @@ def test_rupee_formatting() -> None:
 )
 def test_every_view_renders_with_clean_rupee_signs(filters) -> None:
     at = _run_app(**filters)
-    assert len(at.tabs) == 7
+    assert len(at.tabs) == 8
     text = " ".join(m.value for m in at.markdown) + " ".join(str(c.proto.spec) for c in at.get("plotly_chart"))
     text += " ".join(t.value.to_string() for t in at.table)
     assert "₹-" not in text and "₹+" not in text and "₹−" not in text
@@ -484,3 +485,86 @@ def test_changing_city_drops_stores_from_other_cities() -> None:
 def test_cfo_memo_fits_one_page() -> None:
     words = (ROOT / "reports" / "cfo_memo.md").read_text(encoding="utf-8").replace("|", " ").split()
     assert len(words) <= 520, f"CFO memo has {len(words)} words"
+
+
+# --- Full-brief requirements: week and hour filters, repeat rate, drill-down, bonus ---
+
+BANDS = ["00:00–03:59", "06:00–11:59", "12:00–16:59", "17:00–21:59", "22:00–23:59"]
+ALL_CITIES = ["Bengaluru", "Gurugram", "Hyderabad", "Mumbai"]
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {"weeks": [9]},
+        {"weeks": [10, 16], "cities": ["Mumbai"]},
+        {"hour_bands": ["22:00–23:59"]},
+        {"hour_bands": ["00:00–03:59", "06:00–11:59"], "weeks": [12], "experiment_group": "control"},
+        {"weeks": [3], "period": "All 16 Weeks"},
+    ],
+)
+def test_week_and_hour_filters_agree_across_datasets(dash_data, filters) -> None:
+    fact = apply_fact_filters(dash_data.fact_daily, **filters)
+    hist = apply_hist_filters(dash_data.delivery_hist, **filters)
+    assert 0 < fact["orders"].sum() == hist["orders"].sum()
+    assert set(fact["week_num"]) <= set(filters.get("weeks", range(1, 17)))
+    assert set(fact["hour_band"]) <= set(filters.get("hour_bands", BANDS))
+
+
+def test_hour_bands_reconcile_to_night_and_day(dash_data) -> None:
+    fact = dash_data.fact_daily
+    assert sorted(fact["hour_band"].unique()) == BANDS
+    assert (fact.loc[fact["is_night"], "hour_band"] == "00:00–03:59").all()
+    assert (fact.loc[~fact["is_night"], "hour_band"] != "00:00–03:59").all()
+
+
+def test_night_store_cost_follows_week_filter(dash_data) -> None:
+    fact = apply_fact_filters(dash_data.fact_daily, weeks=[9, 12])
+    sc = compute_store_scorecard(fact, apply_spine_filters(dash_data.night_spine, weeks=[9, 12]))
+    assert (sc["store_nights"] == 14).all()
+    assert abs(sc["official_cm"].sum() - fact.loc[fact["is_night"], "official_cm"].sum()) < 0.05
+
+
+def test_repeat_rate_matches_business_question_and_hides_unsafe_slices(dash_data) -> None:
+    rates = dash_data.repeat_rates
+    night = compute_repeat_rate(rates, places=ALL_CITIES, day_night=NIGHT)
+    assert abs(night - float(dash_data.q08_repeat["night_repeat_rate_pct"].iloc[0])) < 0.0001
+    assert compute_repeat_rate(rates, places=ALL_CITIES, day_night=NIGHT, hour_bands=["00:00–03:59"]) == night
+    assert compute_repeat_rate(rates, places=["SBEN01"], weeks=[9]) is not None
+    for unsafe in ({"weeks": [9, 10]}, {"hour_bands": BANDS[:2]}, {"places": ["SBEN01", "SBEN02"]}, {"places": []}):
+        assert compute_repeat_rate(rates, **{"places": ALL_CITIES, **unsafe}) is None
+    assert not {"customer_id", "order_id"} & set(rates.columns)
+
+
+def test_sidebar_week_and_hour_filters_update_the_dashboard(dash_data) -> None:
+    at = _run_app(flt_weeks=[9], flt_bands=["22:00–23:59"])
+    expected = apply_fact_filters(dash_data.fact_daily, weeks=[9], hour_bands=["22:00–23:59"])["orders"].sum()
+    cards = _plain(next(m.value for m in at.markdown if "Repeat rate" in m.value and "GMV" in m.value))
+    assert f"{expected:,}" in cards and "N/A" not in cards
+    # Choices that no longer fit are dropped instead of leaving an empty page
+    at = _run_app(flt_weeks=[9], flt_period="Pre-Launch (Weeks 1–8)", flt_bands=["22:00–23:59"], flt_dn=NIGHT)
+    assert at.session_state["flt_weeks"] == [] and at.session_state["flt_bands"] == []
+
+
+def test_city_to_store_drill_down() -> None:
+    # Like a user: open the city first, then one of its stores
+    at = _run_app(drill_city="Mumbai")
+    at.session_state["drill_store"] = "SMUM02"
+    at.run()
+    assert not at.exception
+    stores = next(d.value for d in at.dataframe if "repeat" in d.value.columns)
+    assert len(stores) == 7 and stores["store_id"].str.startswith("SMUM").all()
+    assert _chart(at, "SMUM02: margin per order by hour")
+    assert _chart(at, "SMUM02: margin per order by week")
+    at.session_state["drill_city"] = "Hyderabad"
+    at.run()
+    assert not at.exception and at.session_state["drill_store"] == "All stores"
+
+
+def test_every_mandatory_topic_is_on_the_live_page() -> None:
+    at = _run_app()
+    headings = " | ".join(s.value for s in at.subheader)
+    for topic in ("Margin by hour band", "Drill down", "All measured effects", "before and after each fix", "12 business questions", "How AI was used", "next 4 weeks"):
+        assert topic in headings, topic
+    effects = next(d.value for d in at.dataframe if "ci95_low" in d.value.columns)
+    assert effects["label"].str.contains("order value").sum() == 2

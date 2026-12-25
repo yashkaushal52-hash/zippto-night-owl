@@ -24,6 +24,8 @@ from dashboard.charts import (
     chart_delivery_time_histogram,
     chart_experiment_cm_bridge,
     chart_experiment_forest,
+    chart_hour_band_cm,
+    chart_night_forecast,
     chart_refund_attribution_comparison,
     chart_refund_by_city,
     chart_sla_common_threshold,
@@ -39,8 +41,10 @@ from dashboard.data_loader import (
     apply_hist_filters,
     apply_spine_filters,
     compute_kpis,
+    compute_repeat_rate,
     compute_store_scorecard,
     compute_subsidy_impact,
+    kpis_by,
     load_dashboard_data,
 )
 from dashboard.formatting import inr, inr_short, num, p_value
@@ -51,6 +55,8 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="auto",
 )
+
+REPO_URL = "https://github.com/yashkaushal52-hash/zippto-night-owl"
 
 APP_CSS = """
 <style>
@@ -84,6 +90,8 @@ APP_CSS = """
 [data-testid="stTabs"] [role="tab"][aria-selected="true"] p { font-weight: 700; }
 
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 0.9rem; }
+.kpi-grid.six { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi-grid.six .kpi-value { font-size: 1.35rem; }
 .kpi-grid.three { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
 .kpi-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.95rem 1.15rem; }
 .kpi-label { font-size: 0.9rem; font-weight: 600; color: var(--ink-2); }
@@ -129,18 +137,18 @@ def tone_of(value: float) -> str:
     return "profit" if value > 0 else "loss" if value < 0 else ""
 
 
-def render_kpis(cards: list[tuple], three: bool = False) -> None:
+def render_kpis(cards: list[tuple], three: bool = False, six: bool = False) -> None:
     """Render equal-height KPI cards from (label, value, sub[, tone]) tuples."""
     body = "".join(
         f'<div class="kpi-card"><div class="kpi-label">{label}</div>'
         f'<div class="kpi-value {tone[0] if tone else ""}">{value}</div><div class="kpi-sub">{sub}</div></div>'
         for label, value, sub, *tone in cards
     )
-    html(f'<div class="kpi-grid{" three" if three else ""}">{body}</div>')
+    html(f'<div class="kpi-grid{" three" if three else " six" if six else ""}">{body}</div>')
 
 
-def show_chart(fig) -> None:
-    st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
+def show_chart(fig, key: str | None = None) -> None:
+    st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False}, key=key)
 
 
 def show_table(df: pd.DataFrame, labels: dict[str, str], formats: dict, profit_cols: tuple[str, ...] = (), widths: dict[str, str] | None = None) -> None:
@@ -197,6 +205,8 @@ def main() -> None:
         st.session_state["flt_dates"] = (min_d, max_d)
         st.session_state["flt_dn"] = "All"
         st.session_state["flt_exp"] = "All"
+        st.session_state["flt_weeks"] = []
+        st.session_state["flt_bands"] = []
 
     # Initialize session defaults cleanly once
     if "flt_period" not in st.session_state:
@@ -211,6 +221,10 @@ def main() -> None:
             options=["Since Launch (Weeks 9–16)", "All 16 Weeks", "Pre-Launch (Weeks 1–8)"],
             key="flt_period",
         )
+        period_rows = fact if period == "All 16 Weeks" else fact.loc[fact["is_post_launch"] == period.startswith("Since")]
+        week_options = sorted(int(w) for w in period_rows["week_num"].unique())
+        st.session_state["flt_weeks"] = [w for w in st.session_state["flt_weeks"] if w in week_options]
+        weeks = st.multiselect("Week", options=week_options, placeholder="All weeks", format_func=lambda w: f"Week {w}", key="flt_weeks")
         selected_cities = st.multiselect(
             "City",
             options=all_cities,
@@ -245,6 +259,10 @@ def main() -> None:
             options=["All", "Night (00:00–03:59 IST)", "Day (06:00–23:59 IST)"],
             key="flt_dn",
         )
+        band_rows = fact if dn_choice == "All" else fact.loc[fact["is_night"] == dn_choice.startswith("Night")]
+        band_options = sorted(band_rows["hour_band"].unique().tolist())
+        st.session_state["flt_bands"] = [b for b in st.session_state["flt_bands"] if b in band_options]
+        hour_bands = st.multiselect("Hour band (IST)", options=band_options, placeholder="All hours", key="flt_bands")
         exp_choice = st.selectbox(
             "Experiment group",
             options=["All", "control", "free_delivery"],
@@ -267,6 +285,8 @@ def main() -> None:
         date_range=date_range,
         day_night=dn_choice,
         experiment_group=exp_choice,
+        weeks=weeks,
+        hour_bands=hour_bands,
     )
     # Any margin after fixed store cost ignores the experiment filter: both groups share that cost
     margin_fact = apply_fact_filters(
@@ -277,6 +297,8 @@ def main() -> None:
         date_range=date_range,
         day_night=dn_choice,
         experiment_group="All",
+        weeks=weeks,
+        hour_bands=hour_bands,
     )
     filtered_hist = apply_hist_filters(
         data.delivery_hist,
@@ -286,13 +308,25 @@ def main() -> None:
         date_range=date_range,
         day_night=dn_choice,
         experiment_group=exp_choice,
+        weeks=weeks,
+        hour_bands=hour_bands,
     )
     filtered_spine = apply_spine_filters(
         data.night_spine,
         cities=selected_cities,
         stores=effective_stores,
         date_range=date_range,
+        weeks=weeks,
     )
+
+    def repeat_card(day_night: str, exp: str = exp_choice, places: list[str] | None = None) -> str:
+        """Repeat rate for the current filters, or N/A when customers can't be counted for them."""
+        if places is None:
+            places = selected_stores_raw or selected_cities
+        rate = None if date_range != (min_d, max_d) else compute_repeat_rate(
+            data.repeat_rates, places=places, period=period, weeks=weeks, day_night=day_night, hour_bands=hour_bands, experiment_group=exp
+        )
+        return "N/A" if rate is None else pct(rate)
 
     kpis_all = compute_kpis(filtered)
     kpis_night = compute_kpis(filtered.loc[filtered["is_night"]])
@@ -332,8 +366,12 @@ def main() -> None:
         chips.insert(2, f"{len(selected_stores_raw)} store{'s' if len(selected_stores_raw) > 1 else ''}")
     if date_range != (min_d, max_d):
         chips.insert(-1, f"{day(date_range[0])} to {day(date_range[1])}")
+    if weeks:
+        chips.insert(-1, f"Week{'s' if len(weeks) > 1 else ''} {', '.join(str(w) for w in sorted(weeks))}")
     if dn_choice != "All":
         chips.insert(-1, dn_choice)
+    if hour_bands:
+        chips.insert(-1, ", ".join(sorted(hour_bands)))
     html(
         f"""
         <div class="hero">
@@ -360,6 +398,7 @@ def main() -> None:
         "City & Store",
         "Free-Delivery Experiment",
         "Refunds",
+        "Habit & Forecast",
         "Data Quality & Methods",
     ])
 
@@ -410,6 +449,21 @@ def main() -> None:
                 """
             )
 
+            margin_all = compute_kpis(margin_fact)
+            st.subheader("Selected orders at a glance")
+            render_kpis([
+                ("Orders", count(kpis_all["orders"]), "delivered"),
+                ("GMV", inr_short(kpis_all["gross_gmv"]), "before refunds"),
+                ("Order value", inr(kpis_all["aov"]), "average GMV"),
+                ("Margin per order", signed_inr(margin_all["official_cm_per_order"]), f"after all costs{both_groups}", tone_of(margin_all["official_cm_per_order"])),
+                ("On time", pct(kpis_all["on_time_pct"]), "within the promise"),
+                ("Repeat rate", repeat_card(dn_choice), "customers with 2+ orders"),
+            ], six=True)
+            st.caption(
+                "These six figures follow every filter in the sidebar. The repeat rate shows N/A for custom dates or for more than one store, week or hour band, "
+                "because the same customer could be counted twice."
+            )
+
             col_l, col_r = st.columns(2)
             with col_l:
                 show_chart(
@@ -448,7 +502,9 @@ def main() -> None:
                 (f"{which} GMV", night_day("gross_gmv", lambda v: inr_short(v).replace(" crore", " cr")), f"{inr_short(kpis_all['net_gmv'])} total after refunds"),
                 (f"{which} order value", night_day("aov", lambda v: inr(v, 0)), "Average GMV per order"),
                 (f"{which} delivery time", night_day("avg_delivered_min", num), "Average minutes"),
-            ])
+                (f"{which} on time", night_day("on_time_pct", pct), "Within the promised time"),
+                (f"{which} repeat rate", " / ".join(repeat_card(s) for s, has in (("Night (00:00–03:59 IST)", has_night), ("Day (06:00–23:59 IST)", has_day)) if has), "Customers with 2+ orders"),
+            ], three=True)
 
             c_l, c_r = st.columns(2)
             with c_l:
@@ -511,6 +567,23 @@ def main() -> None:
                 + (" With one experiment group selected, the charts above stop at variable CM and the weekly chart below covers both groups." if one_group else "")
             )
 
+            st.subheader("Margin by hour band")
+            bands = kpis_by(margin_fact, "hour_band")
+            show_chart(chart_hour_band_cm(bands))
+            show_table(
+                bands[["hour_band", "orders", "order_value", "discount_each", "net_revenue_each", "rider_cost_each", "packaging_cost_each", "store_cost_each", "official_cm_each"]],
+                labels={"hour_band": "Hour band (IST)", "orders": "Orders", "order_value": "GMV", "discount_each": "Discount", "net_revenue_each": "Net revenue", "rider_cost_each": "Rider cost", "packaging_cost_each": "Packaging", "store_cost_each": "Night store cost", "official_cm_each": "Margin"},
+                formats={"orders": count, **{c: inr for c in ("order_value", "discount_each", "net_revenue_each", "rider_cost_each", "packaging_cost_each", "store_cost_each", "official_cm_each")}},
+                profit_cols=("official_cm_each",),
+            )
+            st.caption(f"All amounts are per order. Rider cost changes with the hour, so late evening earns less than the rest of the day. No orders fall between 04:00 and 05:59.{' This section covers both experiment groups.' if one_group else ''}")
+            by_both = margin_fact.groupby(["city", "hour_band"])[["official_cm", "orders"]].sum()
+            grid = (by_both["official_cm"] / by_both["orders"]).unstack().reset_index().rename_axis(columns=None)
+            band_cols = [c for c in grid.columns if c != "city"]
+            st.markdown("**Margin per order by city and hour band**")
+            show_table(grid, labels={"city": "City"}, formats={c: signed_inr for c in band_cols}, profit_cols=tuple(band_cols))
+
+            st.subheader("Margin by week")
             show_chart(chart_weekly_cm(margin_fact))
 
             st.subheader("How many night orders does a store need?")
@@ -582,6 +655,33 @@ def main() -> None:
                 profit_cols=("official_cm", "official_cm_per_order"),
             )
 
+            st.subheader("Drill down: city, then store, then hours and weeks")
+            drill_1, drill_2 = st.columns(2)
+            city_options = city_tbl["city"].tolist()
+            drill_city = drill_1.selectbox("Open a city", city_options, key="drill_city")
+            city_rows = margin_fact.loc[margin_fact["city"] == drill_city]
+            store_options = ["All stores", *sorted(city_rows["store_id"].unique())]
+            if st.session_state.get("drill_store") not in store_options:
+                st.session_state["drill_store"] = "All stores"
+            drill_store = drill_2.selectbox("Open a store", store_options, key="drill_store")
+
+            store_tbl = kpis_by(city_rows, "store_id").sort_values("official_cm_each")
+            store_tbl["repeat"] = [repeat_card(dn_choice, "All", [s]) for s in store_tbl["store_id"]]
+            show_table(
+                store_tbl[["store_id", "orders", "gmv", "order_value", "official_cm_each", "on_time_pct", "repeat"]],
+                labels={"store_id": f"{drill_city} store", "orders": "Orders", "gmv": "GMV", "order_value": "Order value", "official_cm_each": "Margin / order", "on_time_pct": "On time", "repeat": "Repeat rate"},
+                formats={"orders": count, "gmv": whole_inr, "order_value": inr, "official_cm_each": signed_inr, "on_time_pct": pct},
+                profit_cols=("official_cm_each",),
+            )
+            st.caption("Repeat rate here is the share of a store's customers who ordered from that same store 2+ times. This table and the two charts cover both experiment groups.")
+            opened = city_rows if drill_store == "All stores" else city_rows.loc[city_rows["store_id"] == drill_store]
+            opened_name = drill_city if drill_store == "All stores" else drill_store
+            dc1, dc2 = st.columns(2)
+            with dc1:
+                show_chart(chart_hour_band_cm(kpis_by(opened, "hour_band"), f"{opened_name}: margin per order by hour (₹)"), key="drill_hours")
+            with dc2:
+                show_chart(chart_weekly_cm(opened, f"{opened_name}: margin per order by week (₹)"), key="drill_weeks")
+
             st.subheader("Store profitability")
             show_chart(chart_store_cm(margin_fact))
 
@@ -638,14 +738,15 @@ def main() -> None:
 
         show_chart(chart_weekly_novelty(data.exp_weekly_comparison))
 
-        st.subheader("All measured effects per assigned user")
+        st.subheader("All measured effects")
+        st.caption("Each row is measured per assigned user, except order value, which is measured per order placed.")
         eff_tbl = data.exp_treatment_effects[["label", "control", "treatment", "abs_diff", "pct_lift", "ci95_low", "ci95_high", "p_value"]].copy()
         eff_tbl["Significance (α=0.05)"] = eff_tbl["p_value"].apply(lambda p: "Significant" if p < 0.05 else "Not significant")
         eff_tbl["pct_lift"] = eff_tbl.apply(
             lambda r: f"{num(r['pct_lift'], signed=True)}%" if r["control"] > 0 else f"N/A (loss +{abs(r['abs_diff'] / r['control']) * 100:.1f}%)",
             axis=1,
         )
-        eff_tbl["label"] = eff_tbl["label"].str.replace(" per assigned customer", "", regex=False).str.replace(", INR)", ", ₹)", regex=False).str.replace("(INR)", "(₹)", regex=False)
+        eff_tbl["label"] = eff_tbl["label"].str.replace(" per assigned customer", "", regex=False).str.replace(", INR)", ", ₹)", regex=False).str.replace("(INR)", "(₹)", regex=False).str.replace(" placed, INR)", ", ₹)", regex=False)
         four = lambda v: num(v, 4)  # noqa: E731
         show_table(
             eff_tbl,
@@ -741,9 +842,49 @@ def main() -> None:
             )
 
     # ------------------------------------------------------------------
-    # TAB G: DATA QUALITY & METHODOLOGY
+    # TAB G: BONUS ANALYSES
     # ------------------------------------------------------------------
     with tabs[6]:
+        habit, forecast = summaries["bonus"]["habit"], summaries["bonus"]["forecast"]
+        night_u, other_u, gap = habit["night_users"], habit["other_customers"], habit["after_launch"]
+        now, fee = forecast["current_mix"], forecast["all_pay_fee"]
+        st.caption("This tab uses all orders and does not change with the filters.")
+
+        st.subheader("Do night users order more during the day too?")
+        more = gap["p_value"] < 0.05 and gap["diff"] > 0
+        html(
+            f"""
+            <div class="note"><strong>{'Yes.' if more else 'No clear difference.'}</strong>
+            Since launch, night users placed {num(night_u['after'], 2)} day orders each and other customers placed {num(other_u['after'], 2)}
+            (difference {num(gap['diff'], 3, signed=True)}, 95% CI {num(gap['ci95_low'], 3, signed=True)} to {num(gap['ci95_high'], 3, signed=True)}, p = {gap['p_value']:.3f}).
+            Customers chose whether to order at night, so this shows a pattern, not cause and effect.</div>
+            """
+        )
+        three = lambda v: num(v, 3)  # noqa: E731
+        show_table(
+            pd.DataFrame([{"group": name, **values} for name, values in (("Night users (1+ night order)", night_u), ("Other customers", other_u))]),
+            labels={"group": "Average day orders per customer", "customers": "Customers", "before": "8 weeks before launch", "after": "8 weeks after launch", "change": "Change"},
+            formats={"customers": count, "before": three, "after": three, "change": lambda v: num(v, 3, signed=True)},
+        )
+
+        st.subheader("How many night orders should we expect over the next 4 weeks?")
+        render_kpis([
+            ("Today's mix", f"{count(now['weekly_orders'])} a week", f"95% range for a week: {count(now['weekly_low'])}–{count(now['weekly_high'])}"),
+            ("If everyone pays ₹25 (estimate)", f"{count(fee['weekly_orders'])} a week", f"95% range for a week: {count(fee['weekly_low'])}–{count(fee['weekly_high'])}"),
+            ("4-week night margin", f"{inr_short(now['horizon_margin'])} → {inr_short(fee['horizon_margin'])}", "today's mix → everyone pays ₹25"),
+        ], three=True)
+        show_chart(chart_night_forecast(forecast))
+        errors = forecast["backtest_error_pct"]
+        st.caption(
+            "The forecast is the average of the last 4 weeks. Average error when earlier weeks were used to predict later ones: "
+            + "; ".join(f"{k[0].lower() + k[1:]} {num(v, 1)}%" for k, v in errors.items())
+            + ". The four-week average is used because a single week is noisy. Only 8 weeks of night data exist, so it cannot account for festivals, new stores or longer-term growth."
+        )
+
+    # ------------------------------------------------------------------
+    # TAB H: DATA QUALITY & METHODOLOGY
+    # ------------------------------------------------------------------
+    with tabs[7]:
         render_kpis([
             ("Clean delivered orders", f"{ca['delivered_rows_clean']:,}", f"from {ca['raw_row_count']:,} raw rows"),
             ("Duplicates removed", f"{ca['duplicate_order_id_rows_removed']:,}", f"{ca['exact_full_row_duplicates']:,} exact, {ca['semantic_duplicate_rows_removed']:,} with different formatting"),
@@ -757,6 +898,19 @@ def main() -> None:
             "Checksums confirm the raw files were not changed." if pipe_audit["raw_files_unchanged"] else "The raw files changed during processing."
         )
         (st.success if passed == len(checks) and pipe_audit["raw_files_unchanged"] else st.error)(status)
+
+        st.subheader("Data issues: before and after each fix")
+        deduped = ca["unique_orders_after_dedup"]
+        non_test = ca["non_test_unique_rows"]
+        no_cancelled = non_test - ca["cancelled_rows_excluded_from_delivered"]
+        st.table(pd.DataFrame([
+            ("City spellings", count(ca["city_rows_standardized"]), "Mapped to one name per city", f"{len(ca['raw_city_counts'])} spellings", f"{len(all_cities)} cities"),
+            ("UTC and IST times mixed", count(ca["raw_utc_row_count"]), "Converted UTC to IST", f"{count(ca['raw_utc_row_count'])} UTC rows", "0 UTC rows"),
+            ("Duplicate orders", count(ca["duplicate_order_id_rows_removed"]), "Kept one copy of each order", f"{count(ca['raw_row_count'])} rows", f"{count(deduped)} rows"),
+            ("Test orders", count(ca["test_rows_excluded"]), "Removed", f"{count(deduped)} rows", f"{count(non_test)} rows"),
+            ("Cancelled orders", count(ca["cancelled_rows_excluded_from_delivered"]), "Left out of delivered orders", f"{count(non_test)} rows", f"{count(no_cancelled)} rows"),
+            ("Refunds as negative rows", count(ra["refund_row_count"]), "Linked to the original order", f"{count(no_cancelled)} rows", f"{count(ca['delivered_rows_clean'])} rows"),
+        ], columns=["Issue", "Rows affected", "Fix", "Before", "After"]).set_index("Issue"))
 
         st.subheader("Answers to the 12 business questions")
         q_df = pd.DataFrame(summaries["business_questions"]["summary_answers"])
@@ -773,6 +927,17 @@ def main() -> None:
 - **Night store cost:** {night_stores} night stores × {store_nights // night_stores} nights = {store_nights} store-nights × {store_night_cost} = {whole_inr(ue_sum['reconciliation']['spine_night_store_cost_inr'])}. Nights with no orders would still be charged; this data has {int(ue_sum['reconciliation']['zero_order_store_nights'])}.
 - **Experiment:** customers were assigned at random. All {assigned_users} are counted, including those with no orders. Variable CM is used because both groups share the fixed store cost.
 - **Refund sensitivity:** the official CM follows `cost_sheet.json`. The refund view also takes off {goods_margin} of refunded GMV, and the worst case takes off all of it.
+"""
+        )
+
+        st.subheader("How AI was used and checked")
+        st.markdown(
+            f"""
+- **Where AI helped:** Antigravity built the first version. Claude Code audited it, fixed errors, redesigned this dashboard and wrote the tests.
+- **How it was checked:** the results were recalculated from the raw files with separate code. {audit_sum['comparison']['passed']} of {audit_sum['comparison']['total']} values match, and the script stops if any differ.
+- **One place it was wrong:** with only control customers selected, the store scorecard showed 8 of 16 night stores as profitable. It charged each store its full fixed cost but judged it on a margin carrying only part of that cost. The true answer is {ue_sum['profitable_night_stores']} of {ue_sum['total_night_stores']}. It was corrected and tests were added.
+
+Read the [full report]({REPO_URL}/blob/main/reports/zippto_night_owl_report.pdf), the [CFO memo]({REPO_URL}/blob/main/reports/cfo_memo.md) or the [AI notes]({REPO_URL}/blob/main/reports/ai_judgment.md).
 """
         )
 

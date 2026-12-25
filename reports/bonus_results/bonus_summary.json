@@ -1,0 +1,100 @@
+{
+  "habit": {
+    "night_users": {
+      "customers": 8968,
+      "before": 3.4539473684210527,
+      "after": 3.4391168599464765,
+      "change": -0.01483050847457612
+    },
+    "other_customers": {
+      "customers": 33032,
+      "before": 3.399128118188423,
+      "after": 3.437303221118915,
+      "change": 0.03817510293049198
+    },
+    "after_launch": {
+      "diff": 0.001813638827561359,
+      "ci95_low": -0.06944297812014504,
+      "ci95_high": 0.07307025577526775,
+      "p_value": 0.9602110190431956
+    },
+    "difference_in_change": {
+      "diff": -0.05300561140506792,
+      "ci95_low": -0.11407329004462062,
+      "ci95_high": 0.008062067234484785,
+      "p_value": 0.08889780166648435
+    }
+  },
+  "forecast": {
+    "weeks": [
+      17,
+      18,
+      19,
+      20
+    ],
+    "history": [
+      {
+        "week": 9,
+        "night_orders": 3946,
+        "all_pay_estimate": 3333.556597454789
+      },
+      {
+        "week": 10,
+        "night_orders": 3766,
+        "all_pay_estimate": 3313.4628265237775
+      },
+      {
+        "week": 11,
+        "night_orders": 3791,
+        "all_pay_estimate": 3574.6818486269253
+      },
+      {
+        "week": 12,
+        "night_orders": 3560,
+        "all_pay_estimate": 3319.490957803081
+      },
+      {
+        "week": 13,
+        "night_orders": 3538,
+        "all_pay_estimate": 3365.706630944407
+      },
+      {
+        "week": 14,
+        "night_orders": 3637,
+        "all_pay_estimate": 3421.9691895512387
+      },
+      {
+        "week": 15,
+        "night_orders": 3567,
+        "all_pay_estimate": 3438.044206296048
+      },
+      {
+        "week": 16,
+        "night_orders": 3538,
+        "all_pay_estimate": 3538.5130609511048
+      }
+    ],
+    "backtest_error_pct": {
+      "Average of last 4 weeks": 3.449944669198395,
+      "Last week repeated": 1.2672341711854063,
+      "Straight-line trend": 6.10620107892972
+    },
+    "current_mix": {
+      "weekly_orders": 3570.0,
+      "weekly_low": 3403.795237325752,
+      "weekly_high": 3736.204762674248,
+      "variable_cm_per_order": 49.301676806722696,
+      "horizon_orders": 14280.0,
+      "horizon_margin": -326372.05519999994
+    },
+    "all_pay_fee": {
+      "weekly_orders": 3441.0582719357,
+      "weekly_low": 3184.9027806877075,
+      "weekly_high": 3697.213763183692,
+      "variable_cm_per_order": 62.305633605839425,
+      "horizon_orders": 13764.2330877428,
+      "horizon_margin": -172810.73636972532
+    },
+    "fixed_cost_per_week": 257600.0
+  }
+}

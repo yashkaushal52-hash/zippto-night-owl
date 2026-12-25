@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-12-25T13:33:50.938299+00:00",
+  "generated_at_utc": "2026-12-25T14:35:56.412006+00:00",
   "pipeline_audit": {
-    "generated_at_utc": "2026-12-25T13:33:22.723989+00:00",
+    "generated_at_utc": "2026-12-25T12:10:32.991227+00:00",
     "raw_data_dir": "1797833337810-zippto_night_owl_v1.1",
     "raw_files_unchanged": true,
     "raw_checksums_sha256": {
@@ -950,15 +950,15 @@
         "metric": "night_net_revenue",
         "label": "Night net revenue (INR) per assigned customer",
         "control": 82.55683619749306,
-        "treatment": 76.35693336809176,
-        "abs_diff": -6.199902829401296,
-        "pct_lift": -7.5098600127672555,
-        "ci95_low": -9.74003792866362,
+        "treatment": 76.35693336809177,
+        "abs_diff": -6.199902829401282,
+        "pct_lift": -7.509860012767245,
+        "ci95_low": -9.740037928663606,
         "ci95_high": -2.6835637096544582,
         "lift_ci95_low": -11.5493837843905,
         "lift_ci95_high": -3.3399316067723963,
-        "stat": -3.502552782620526,
-        "p_value": 0.0004613059070711499,
+        "stat": -3.502552782620518,
+        "p_value": 0.00046130590707116407,
         "method": "welch_t_and_customer_bootstrap_B5000"
       },
       {
@@ -984,7 +984,7 @@
         "abs_diff": -19.171055488315137,
         "pct_lift": 354.64035468724046,
         "ci95_low": -20.50050615751808,
-        "ci95_high": -17.879665795810357,
+        "ci95_high": -17.87966579581036,
         "lift_ci95_low": 297.4428152322461,
         "lift_ci95_high": 430.64896439296024,
         "stat": -28.27547852043663,
@@ -1035,6 +1035,36 @@
         "stat": -4.45457365044722,
         "p_value": 8.427710265103089e-06,
         "method": "welch_t_and_customer_bootstrap_B5000"
+      },
+      {
+        "metric": "night_aov",
+        "label": "Night order value (GMV per order placed, INR)",
+        "control": 474.54272205460296,
+        "treatment": 475.5359407134696,
+        "abs_diff": 0.9932186588666241,
+        "pct_lift": 0.20930015627809162,
+        "ci95_low": -4.1194546156421215,
+        "ci95_high": 6.126922280399025,
+        "lift_ci95_low": -0.8616721975831739,
+        "lift_ci95_high": 1.3034536758649282,
+        "stat": 0.37435035219748786,
+        "p_value": 0.7081436751664743,
+        "method": "customer_clustered_z_and_bootstrap_B5000"
+      },
+      {
+        "metric": "day_aov",
+        "label": "Day order value (GMV per order placed, INR)",
+        "control": 574.0346546034232,
+        "treatment": 576.5432745536633,
+        "abs_diff": 2.5086199502401314,
+        "pct_lift": 0.4370154188640729,
+        "ci95_low": -0.33026943411792326,
+        "ci95_high": 5.368223616995643,
+        "lift_ci95_low": -0.057353178048129276,
+        "lift_ci95_high": 0.9357539875191414,
+        "stat": 1.7507202362805887,
+        "p_value": 0.07999411191721552,
+        "method": "customer_clustered_z_and_bootstrap_B5000"
       }
     ],
     "cm_bridge_night_per_assigned_user": {
@@ -1053,8 +1083,108 @@
     },
     "recommendation": "STOP"
   },
+  "bonus": {
+    "habit": {
+      "night_users": {
+        "customers": 8968,
+        "before": 3.4539473684210527,
+        "after": 3.4391168599464765,
+        "change": -0.01483050847457612
+      },
+      "other_customers": {
+        "customers": 33032,
+        "before": 3.399128118188423,
+        "after": 3.437303221118915,
+        "change": 0.03817510293049198
+      },
+      "after_launch": {
+        "diff": 0.001813638827561359,
+        "ci95_low": -0.06944297812014504,
+        "ci95_high": 0.07307025577526775,
+        "p_value": 0.9602110190431956
+      },
+      "difference_in_change": {
+        "diff": -0.05300561140506792,
+        "ci95_low": -0.11407329004462062,
+        "ci95_high": 0.008062067234484785,
+        "p_value": 0.08889780166648435
+      }
+    },
+    "forecast": {
+      "weeks": [
+        17,
+        18,
+        19,
+        20
+      ],
+      "history": [
+        {
+          "week": 9,
+          "night_orders": 3946,
+          "all_pay_estimate": 3333.556597454789
+        },
+        {
+          "week": 10,
+          "night_orders": 3766,
+          "all_pay_estimate": 3313.4628265237775
+        },
+        {
+          "week": 11,
+          "night_orders": 3791,
+          "all_pay_estimate": 3574.6818486269253
+        },
+        {
+          "week": 12,
+          "night_orders": 3560,
+          "all_pay_estimate": 3319.490957803081
+        },
+        {
+          "week": 13,
+          "night_orders": 3538,
+          "all_pay_estimate": 3365.706630944407
+        },
+        {
+          "week": 14,
+          "night_orders": 3637,
+          "all_pay_estimate": 3421.9691895512387
+        },
+        {
+          "week": 15,
+          "night_orders": 3567,
+          "all_pay_estimate": 3438.044206296048
+        },
+        {
+          "week": 16,
+          "night_orders": 3538,
+          "all_pay_estimate": 3538.5130609511048
+        }
+      ],
+      "backtest_error_pct": {
+        "Average of last 4 weeks": 3.449944669198395,
+        "Last week repeated": 1.2672341711854063,
+        "Straight-line trend": 6.10620107892972
+      },
+      "current_mix": {
+        "weekly_orders": 3570.0,
+        "weekly_low": 3403.795237325752,
+        "weekly_high": 3736.204762674248,
+        "variable_cm_per_order": 49.301676806722696,
+        "horizon_orders": 14280.0,
+        "horizon_margin": -326372.05519999994
+      },
+      "all_pay_fee": {
+        "weekly_orders": 3441.0582719357,
+        "weekly_low": 3184.9027806877075,
+        "weekly_high": 3697.213763183692,
+        "variable_cm_per_order": 62.305633605839425,
+        "horizon_orders": 13764.2330877428,
+        "horizon_margin": -172810.73636972532
+      },
+      "fixed_cost_per_week": 257600.0
+    }
+  },
   "audit": {
-    "generated_at_utc": "2026-12-25T13:33:50.404566+00:00",
+    "generated_at_utc": "2026-12-25T14:35:55.300961+00:00",
     "sla": {
       "night": {
         "orders": 29343,
@@ -1184,6 +1314,13 @@
         "ci_lo": -13.737386887397085,
         "ci_hi": -1.235438561758038,
         "p": 0.020352544308028533
+      },
+      "night_aov": {
+        "c": 474.54272205460296,
+        "t": 475.5359407134696,
+        "diff": 0.9932186588666241,
+        "ci_lo": -4.13147537600706,
+        "ci_hi": 6.336269003432871
       }
     },
     "pre_launch_stratification": {
@@ -1440,15 +1577,15 @@
           "metric": "night_net_revenue",
           "label": "Night net revenue (INR) per assigned customer",
           "control": 82.55683619749306,
-          "treatment": 76.35693336809176,
-          "abs_diff": -6.199902829401296,
-          "pct_lift": -7.5098600127672555,
-          "ci95_low": -9.74003792866362,
+          "treatment": 76.35693336809177,
+          "abs_diff": -6.199902829401282,
+          "pct_lift": -7.509860012767245,
+          "ci95_low": -9.740037928663606,
           "ci95_high": -2.6835637096544582,
           "lift_ci95_low": -11.5493837843905,
           "lift_ci95_high": -3.3399316067723963,
-          "stat": -3.502552782620526,
-          "p_value": 0.0004613059070711499,
+          "stat": -3.502552782620518,
+          "p_value": 0.00046130590707116407,
           "method": "welch_t_and_customer_bootstrap_B5000"
         },
         "night_cm_variable": {
@@ -1474,7 +1611,7 @@
           "abs_diff": -19.171055488315137,
           "pct_lift": 354.64035468724046,
           "ci95_low": -20.50050615751808,
-          "ci95_high": -17.879665795810357,
+          "ci95_high": -17.87966579581036,
           "lift_ci95_low": 297.4428152322461,
           "lift_ci95_high": 430.64896439296024,
           "stat": -28.27547852043663,
@@ -1525,12 +1662,42 @@
           "stat": -4.45457365044722,
           "p_value": 8.427710265103089e-06,
           "method": "welch_t_and_customer_bootstrap_B5000"
+        },
+        "night_aov": {
+          "metric": "night_aov",
+          "label": "Night order value (GMV per order placed, INR)",
+          "control": 474.54272205460296,
+          "treatment": 475.5359407134696,
+          "abs_diff": 0.9932186588666241,
+          "pct_lift": 0.20930015627809162,
+          "ci95_low": -4.1194546156421215,
+          "ci95_high": 6.126922280399025,
+          "lift_ci95_low": -0.8616721975831739,
+          "lift_ci95_high": 1.3034536758649282,
+          "stat": 0.37435035219748786,
+          "p_value": 0.7081436751664743,
+          "method": "customer_clustered_z_and_bootstrap_B5000"
+        },
+        "day_aov": {
+          "metric": "day_aov",
+          "label": "Day order value (GMV per order placed, INR)",
+          "control": 574.0346546034232,
+          "treatment": 576.5432745536633,
+          "abs_diff": 2.5086199502401314,
+          "pct_lift": 0.4370154188640729,
+          "ci95_low": -0.33026943411792326,
+          "ci95_high": 5.368223616995643,
+          "lift_ci95_low": -0.057353178048129276,
+          "lift_ci95_high": 0.9357539875191414,
+          "stat": 1.7507202362805887,
+          "p_value": 0.07999411191721552,
+          "method": "customer_clustered_z_and_bootstrap_B5000"
         }
       }
     },
     "comparison": {
-      "passed": 47,
-      "total": 47,
+      "passed": 50,
+      "total": 50,
       "checks": [
         {
           "name": "Q1 delivered orders",
@@ -1830,14 +1997,14 @@
           "name": "Effect night_cm CI low",
           "independent": -20.529548306873888,
           "saved": -20.50050615751808,
-          "tolerance": 0.13104201808538604,
+          "tolerance": 0.13104201808538588,
           "passed": true
         },
         {
           "name": "Effect night_cm CI high",
           "independent": -17.857535748548493,
-          "saved": -17.879665795810357,
-          "tolerance": 0.13104201808538604,
+          "saved": -17.87966579581036,
+          "tolerance": 0.13104201808538588,
           "passed": true
         },
         {
@@ -1859,6 +2026,27 @@
           "independent": -1.235438561758038,
           "saved": -1.3195721911438514,
           "tolerance": 0.6220007166352848,
+          "passed": true
+        },
+        {
+          "name": "Effect night_aov",
+          "independent": 0.9932186588666241,
+          "saved": 0.9932186588666241,
+          "tolerance": 1e-06,
+          "passed": true
+        },
+        {
+          "name": "Effect night_aov CI low",
+          "independent": -4.13147537600706,
+          "saved": -4.1194546156421215,
+          "tolerance": 0.5123188448020574,
+          "passed": true
+        },
+        {
+          "name": "Effect night_aov CI high",
+          "independent": 6.336269003432871,
+          "saved": 6.126922280399025,
+          "tolerance": 0.5123188448020574,
           "passed": true
         }
       ]
