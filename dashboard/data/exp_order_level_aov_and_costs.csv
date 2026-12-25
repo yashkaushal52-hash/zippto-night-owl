@@ -1,0 +1,5 @@
+experiment_group,day_night,orders,aov_gmv_inr,avg_discount_inr,avg_delivery_fee_inr,avg_net_revenue_inr,avg_rider_cost_inr,avg_packaging_cost_inr,avg_allocated_night_cost_inr,avg_variable_cm_inr,avg_official_cm_inr
+control,night,13589,474.54,10.97,25.0,126.99,58.0,7.0,70.3,61.99,-8.31
+free_delivery,night,15754,475.54,10.73,0.0,102.26,58.0,7.0,70.17,37.26,-32.91
+control,day,71512,574.03,11.69,15.0,138.72,34.81,7.0,0.0,96.9,96.9
+free_delivery,day,72871,576.54,11.76,15.0,139.25,34.81,7.0,0.0,97.44,97.44
