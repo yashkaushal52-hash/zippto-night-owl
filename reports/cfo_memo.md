@@ -12,7 +12,7 @@
 
 **STOP the blanket free-delivery subsidy at night, preserve the ₹25 night delivery fee, and keep Night Owl live first in high-density cities (Bengaluru, then Mumbai once density crosses break-even).**
 
-Night Owl is **not** structurally broken on variable unit economics: every night order generates **+₹61.99** in variable contribution margin (CM) at the ₹25 delivery fee (**+₹48.71** blended). However, fixed store-night costs (**₹2,300/store-night = ₹20.61 lakh** across 896 store-nights) currently outweigh variable margin, creating a **-₹6.32 lakh** net loss (**-₹21.52/order**). Waiving the ₹25 fee made the problem sharply worse — lifting night orders **+14.86%** overall, fading to **-0.03% by Week 16**, and destroying **₹12.48 of variable CM per assigned user** (**p = 5.5 × 10⁻⁴⁸**).
+Night Owl is **not** structurally broken on variable unit economics: the average night order generates **+₹61.99** in variable contribution margin (CM) at the ₹25 delivery fee (**+₹48.71** blended), although some orders lose money before fixed costs (447 of 13,589, or 3.3%, at the ₹25 fee). However, fixed store-night costs (**₹2,300/store-night = ₹20.61 lakh** across 896 store-nights) currently outweigh variable margin, creating a **-₹6.32 lakh** net loss (**-₹21.52/order**). Waiving the ₹25 fee made the problem sharply worse — lifting night orders **+14.86%** overall, fading to **-0.03% by Week 16**, and reducing variable CM by **₹12.48 per assigned user** (**p = 5.5 × 10⁻⁴⁸**), an estimated **₹2.63 lakh** over 8 weeks across the 21,098 users who received free delivery.
 
 ---
 
@@ -62,7 +62,7 @@ Night Owl is **not** structurally broken on variable unit economics: every night
 
 ## 5. Three Recommended Business Actions *(Evidence-Backed Proposals — Not Proven Future Outcomes)*
 
-1. **Immediate (Week 1): Stop blanket free night delivery and preserve the ₹25 fee.** Halting the subsidy avoids an estimated **~₹5.24 lakh per 8 weeks** in causal variable CM leakage at 42,000-user scale, while immediately lowering each store's break-even hurdle from **61.7 to 37.1 orders/store-night**.
+1. **Immediate (Week 1): Stop blanket free night delivery and preserve the ₹25 fee.** The subsidy lowered variable CM by an estimated **₹2.63 lakh** over the 8-week experiment (21,098 free-delivery users; 95% CI ₹2.27–2.98 lakh). *Projection:* giving free delivery to all 42,000 users would cost about **₹5.24 lakh per 8 weeks** compared with charging everyone (95% CI ₹4.52–5.94 lakh). This is not an actual loss or a realized saving. Charging all users ₹25 lowers break-even from **47.2** orders/store-night at today's mix to **37.1**.
 2. **Near-Term (30 Days): Concentrate Night Owl footprint in Bengaluru and optimize Mumbai; pause expansion in Hyderabad/Gurugram.** At control pricing, Bengaluru clears break-even (**42.6 orders/SN**, est. **+₹7.90/order**), and Mumbai sits near break-even (**36.7 orders/SN**). For Hyderabad (**21.5**) and Gurugram (**21.1**), consolidate overnight fulfillment from 4 stores to **2 dark-store hubs per city** (or restrict hours) to push density toward ~40+ orders/store-night before expanding.
 3. **Test Next (30–60 Days): Replace blanket subsidies with targeted, margin-gated tests.** Run controlled experiments on: (a) **minimum-order-value (MOV) fee waivers** (e.g., free delivery only on ₹600+ night baskets so incremental 22% goods margin offsets rider cost), and (b) **first-time-night-buyer-only offers** paired with night refund root-cause fixes (stockouts/order accuracy) to narrow the 2.72% vs 1.81% refund gap.
 

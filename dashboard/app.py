@@ -41,6 +41,8 @@ from dashboard.data_loader import (
     apply_hist_filters,
     apply_spine_filters,
     compute_kpis,
+    compute_store_scorecard,
+    compute_subsidy_impact,
     load_dashboard_data,
 )
 
@@ -214,6 +216,16 @@ def main() -> None:
         day_night=dn_choice,
         experiment_group=exp_choice,
     )
+    # Store profitability ignores the experiment filter: both groups share each store's fixed cost
+    store_fact = apply_fact_filters(
+        fact,
+        period=period,
+        cities=selected_cities,
+        stores=effective_stores,
+        date_range=date_range,
+        day_night=dn_choice,
+        experiment_group="All",
+    )
     filtered_hist = apply_hist_filters(
         data.delivery_hist,
         period=period,
@@ -238,6 +250,8 @@ def main() -> None:
     e_var_cm = eff_map["night_cm_variable"]
     e_no = eff_map["night_orders"]
     e_nc = eff_map["converted_night"]
+    subsidy = compute_subsidy_impact(exp_sum)
+    treated, rollout = subsidy["treated"], subsidy["full_rollout"]
 
     # --- Header ---
     st.markdown('<div class="hero-title">Zippto Night Owl — Executive Analytics Dashboard</div>', unsafe_allow_html=True)
@@ -249,7 +263,7 @@ def main() -> None:
     if exp_choice != "All":
         st.markdown(
             f'<div class="warn-box"><strong>Filter note:</strong> Showing <code>{exp_choice}</code> orders only. '
-            "Allocated fixed night-store costs reflect this arm's pro-rata order share; causal RCT metrics in Tab E always use all 42,000 assigned users.</div>",
+            "Allocated fixed night-store costs reflect this arm's pro-rata order share; store profitability in Tab D always uses both experiment groups; causal RCT metrics in Tab E always use all 42,000 assigned users.</div>",
             unsafe_allow_html=True,
         )
 
@@ -318,10 +332,12 @@ def main() -> None:
                 f"""
                 <div class="verdict-box">
                     <strong>Executive Verdict — STOP Blanket Free Night Delivery:</strong>
-                    Night delivery is <strong>variable-margin positive (+₹{ue_sum['night_variable_cm_per_order_inr']:.2f}/order blended; +₹{ue_sum['ctrl_night_variable_cm_per_order_inr']:.2f} at ₹25 fee)</strong>,
+                    Night delivery is <strong>variable-margin positive on average (+₹{ue_sum['night_variable_cm_per_order_inr']:.2f}/order blended; +₹{ue_sum['ctrl_night_variable_cm_per_order_inr']:.2f} at ₹25 fee)</strong>,
                     but fixed night-store costs (₹{ue_sum['cost_sheet']['night_store_cost_per_store_per_night_inr']:,.0f}/store-night) create a net loss of <strong>₹{ue_sum['night_summary']['cm_per_order_inr']:+.2f}/order</strong> at current density.
                     Waiving the ₹25 delivery fee lifted night orders by <strong>{e_no['pct_lift']:+.2f}%</strong> overall (fading to <strong>{data.exp_weekly_comparison.iloc[-1]['orders_pct_lift']:+.2f}% by Week 16</strong>),
-                    did <strong>not</strong> significantly lift night conversion (p={e_nc['p_value']:.3f}), and destroyed <strong>₹{abs(e_var_cm['abs_diff']):.2f} of variable CM per assigned user</strong> (~₹{abs(e_var_cm['abs_diff']) * exp_sum['integrity']['total_assigned']:,.0f} over 8 weeks).
+                    did <strong>not</strong> significantly lift night conversion (p={e_nc['p_value']:.3f}), and reduced variable CM by <strong>₹{abs(e_var_cm['abs_diff']):.2f} per assigned user</strong>.
+                    <br><strong>Estimated impact in the experiment:</strong> ₹{abs(treated['impact']) / 1e5:.2f} lakh lower variable CM over 8 weeks across the {treated['users']:,} free-delivery users (95% CI: ₹{abs(treated['ci95_high']) / 1e5:.2f}–{abs(treated['ci95_low']) / 1e5:.2f} lakh).
+                    <br><strong>Projection only:</strong> about ₹{abs(rollout['impact']) / 1e5:.2f} lakh per 8 weeks if all {rollout['users']:,} users had free delivery (95% CI: ₹{abs(rollout['ci95_high']) / 1e5:.2f}–{abs(rollout['ci95_low']) / 1e5:.2f} lakh). This is not an actual loss or a realized saving.
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -489,28 +505,19 @@ def main() -> None:
                 hide_index=True,
             )
 
-            st.subheader("Store Profitability (Filtered)")
-            st.plotly_chart(chart_store_cm(filtered), width="stretch")
+            st.subheader("Store Profitability (All Experiment Groups)")
+            st.info(
+                "Store profitability is calculated from the overall business, not an individual experiment group. The break-even scorecard uses all night orders. "
+                "Control and free-delivery orders share the same stores and fixed night cost, so the Experiment Group filter does not change the store chart or scorecard."
+            )
+            st.plotly_chart(chart_store_cm(store_fact), width="stretch")
 
-            # Night-enabled store break-even scorecard
-            night_only_flt = filtered.loc[filtered["is_night"]]
-            if not night_only_flt.empty and not filtered_spine.empty:
+            # Night-enabled store break-even scorecard (always all experiment groups)
+            if store_fact["is_night"].any() and not filtered_spine.empty:
                 st.subheader("Night-Enabled Store Break-Even Scorecard")
-                sn_agg = filtered_spine.groupby(["store_id", "city"], as_index=False).agg(
-                    store_nights=("night_date", "count"),
-                    fixed_cost=("night_store_cost_total", "sum"),
-                )
-                ord_agg = night_only_flt.groupby(["store_id", "city"], as_index=False).agg(
-                    night_orders=("orders", "sum"),
-                    variable_cm=("variable_cm", "sum"),
-                    official_cm=("official_cm", "sum"),
-                )
-                sc = sn_agg.merge(ord_agg, on=["store_id", "city"], how="left").fillna(0)
-                sc["orders_per_store_night"] = sc["night_orders"] / sc["store_nights"]
-                sc["official_cm_per_order"] = sc.apply(lambda r: r["official_cm"] / r["night_orders"] if r["night_orders"] > 0 else 0.0, axis=1)
-                sc["status"] = sc["official_cm"].apply(lambda v: "Profitable" if v > 0 else "Below Break-Even")
-                profitable_cnt = int((sc["official_cm"] > 0).sum())
-                st.caption(f"Profitable night stores in current filter: **{profitable_cnt} / {len(sc)}**")
+                sc = compute_store_scorecard(store_fact, filtered_spine)
+                profitable_cnt = int((sc["status"] == "Profitable").sum())
+                st.caption(f"Profitable night stores in the selected cities, stores and dates: **{profitable_cnt} / {len(sc)}**")
                 st.dataframe(
                     sc.sort_values("official_cm_per_order", ascending=False)[
                         ["store_id", "city", "store_nights", "night_orders", "orders_per_store_night", "variable_cm", "fixed_cost", "official_cm", "official_cm_per_order", "status"]

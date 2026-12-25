@@ -152,3 +152,25 @@ def test_phase3_reports_and_summaries_generated() -> None:
     assert exp_summary["integrity"]["total_assigned"] == 42000
     assert exp_summary["integrity"]["duplicate_assignments"] == 0
     assert exp_summary["recommendation"] == "STOP"
+
+
+def test_memo_does_not_claim_every_night_order_is_profitable() -> None:
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    try:
+        orders, negative, avg_cm = con.execute(
+            """
+            SELECT COUNT(*),
+                   COUNT(*) FILTER (WHERE net_revenue - rider_cost - packaging_cost < 0),
+                   AVG(net_revenue - rider_cost - packaging_cost)
+            FROM clean_delivered_orders
+            WHERE is_post_launch AND is_night AND experiment_group = 'control'
+            """
+        ).fetchone()
+    finally:
+        con.close()
+    memo = (REPORTS_DIR / "cfo_memo.md").read_text(encoding="utf-8").replace("*", "")
+
+    assert negative > 0
+    assert "every night order" not in memo.lower()
+    assert f"the average night order generates +₹{avg_cm:.2f}" in memo
+    assert f"{negative:,} of {orders:,}, or {100 * negative / orders:.1f}%" in memo

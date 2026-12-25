@@ -242,3 +242,51 @@ def compute_kpis(df: pd.DataFrame) -> dict[str, float]:
         "avg_delivered_min": float(df["sum_delivered_minutes"].sum()) / orders,
         "avg_promised_min": float(df["sum_promised_minutes"].sum()) / orders,
     }
+
+
+def compute_store_scorecard(all_groups_fact: pd.DataFrame, spine: pd.DataFrame) -> pd.DataFrame:
+    """Night profitability per store from ALL night orders, whatever the experiment group.
+
+    Both experiment groups share the same stores and the same fixed night cost, so a
+    store can only be judged on its whole night business. Callers must pass fact rows
+    that are NOT filtered by experiment group.
+    """
+    fixed = spine.groupby(["store_id", "city"], as_index=False).agg(
+        store_nights=("night_date", "count"),
+        fixed_cost=("night_store_cost_total", "sum"),
+    )
+    orders = (
+        all_groups_fact.loc[all_groups_fact["is_night"]]
+        .groupby(["store_id", "city"], as_index=False)
+        .agg(night_orders=("orders", "sum"), variable_cm=("variable_cm", "sum"))
+    )
+    sc = fixed.merge(orders, on=["store_id", "city"], how="left")
+    sc[["night_orders", "variable_cm"]] = sc[["night_orders", "variable_cm"]].fillna(0)
+    sc["orders_per_store_night"] = sc["night_orders"] / sc["store_nights"]
+    sc["official_cm"] = sc["variable_cm"] - sc["fixed_cost"]
+    # Undefined (blank) rather than zero when a store has no night orders
+    sc["official_cm_per_order"] = sc["official_cm"] / sc["night_orders"].where(sc["night_orders"] > 0)
+    sc["status"] = sc["official_cm"].apply(lambda v: "Profitable" if v > 0 else "Below Break-Even")
+    return sc
+
+
+def compute_subsidy_impact(experiment: dict[str, Any]) -> dict[str, dict[str, float]]:
+    """Scale the per-user night variable CM effect to two explicit populations.
+
+    - `treated`: users who were given free delivery (estimated impact of the experiment)
+    - `full_rollout`: all assigned users (a projection, not an observed loss)
+    """
+    effect = next(e for e in experiment["effects"] if e["metric"] == "night_cm_variable")
+    populations = {
+        "treated": experiment["integrity"]["free_delivery"],
+        "full_rollout": experiment["integrity"]["total_assigned"],
+    }
+    return {
+        name: {
+            "users": users,
+            "impact": effect["abs_diff"] * users,
+            "ci95_low": effect["ci95_low"] * users,
+            "ci95_high": effect["ci95_high"] * users,
+        }
+        for name, users in populations.items()
+    }

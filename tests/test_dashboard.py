@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import html
+import json
+import re
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from dashboard.charts import (
@@ -26,6 +30,8 @@ from dashboard.data_loader import (
     apply_hist_filters,
     apply_spine_filters,
     compute_kpis,
+    compute_store_scorecard,
+    compute_subsidy_impact,
     load_dashboard_data,
 )
 
@@ -186,3 +192,126 @@ def test_cfo_memo_and_deployment_files_exist() -> None:
         "reports/cfo_memo.md",
     ):
         assert (root / rel).is_file(), f"Missing file: {rel}"
+
+
+# --- Stage 2 regressions: store scorecard and subsidy impact wording ---
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _run_app(**session_values):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=30).run()
+    for key, value in session_values.items():
+        at.session_state[key] = value
+    at.run()
+    assert not at.exception, f"Streamlit app raised exception: {at.exception}"
+    return at
+
+
+def _scorecard(at) -> pd.DataFrame:
+    tables = [d.value for d in at.dataframe if "status" in d.value.columns]
+    assert len(tables) == 1
+    return tables[0].sort_values("store_id").reset_index(drop=True)
+
+
+def _store_chart(at) -> dict:
+    specs = [json.loads(chart.proto.spec) for chart in at.get("plotly_chart")]
+    matches = [s for s in specs if "by Store" in s["layout"]["title"]["text"]]
+    assert len(matches) == 1
+    return matches[0]["data"]
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>|\*+", "", text)))
+
+
+def _subsidy_figures(data) -> list[str]:
+    impact = compute_subsidy_impact(data.summaries["experiment"])
+    out = []
+    for name in ("treated", "full_rollout"):
+        i = impact[name]
+        out.append(f"₹{abs(i['impact']) / 1e5:.2f} lakh")
+        out.append(f"₹{abs(i['ci95_high']) / 1e5:.2f}–{abs(i['ci95_low']) / 1e5:.2f} lakh")
+    return out
+
+
+def test_store_scorecard_reconciles_to_official_cm(dash_data) -> None:
+    fact = apply_fact_filters(dash_data.fact_daily)
+    sc = compute_store_scorecard(fact, dash_data.night_spine).set_index("store_id")
+    official = fact.loc[fact["is_night"]].groupby("store_id")["official_cm"].sum()
+
+    assert len(sc) == 16
+    assert (sc["official_cm"] - official).abs().max() < 0.01
+    assert sc.index[sc["status"] == "Profitable"].tolist() == ["SBEN01"]
+    assert abs(sc["official_cm"].sum() - (-631513.43)) < 0.05
+
+
+def test_store_scorecard_charges_fixed_cost_when_store_has_no_orders(dash_data) -> None:
+    fact = apply_fact_filters(dash_data.fact_daily)
+    sc = compute_store_scorecard(fact.loc[fact["store_id"] != "SBEN01"], dash_data.night_spine)
+    row = sc.set_index("store_id").loc["SBEN01"]
+    assert row["official_cm"] == -56 * 2300.0
+    assert row["status"] == "Below Break-Even"
+    assert pd.isna(row["official_cm_per_order"])
+
+
+@pytest.mark.parametrize("group", ["control", "free_delivery"])
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {},
+        {
+            "flt_cities": ["Bengaluru", "Mumbai"],
+            "flt_dates": (date(2026, 9, 28), date(2026, 10, 4)),
+            "flt_dn": "Night (00:00–03:59 IST)",
+        },
+    ],
+    ids=["default", "city_date_night"],
+)
+def test_experiment_filter_does_not_change_store_profitability(group, filters) -> None:
+    everyone = _run_app(**filters)
+    one_group = _run_app(**filters, flt_exp=group)
+
+    pd.testing.assert_frame_equal(_scorecard(one_group), _scorecard(everyone))
+    assert _store_chart(one_group) == _store_chart(everyone)
+    assert any("not an individual experiment group" in i.value for i in one_group.info)
+
+
+def test_subsidy_impact_uses_explicit_populations(dash_data) -> None:
+    impact = compute_subsidy_impact(dash_data.summaries["experiment"])
+    treated, rollout = impact["treated"], impact["full_rollout"]
+
+    assert treated["users"] == 21098
+    assert rollout["users"] == 42000
+    assert abs(treated["impact"] - (-263248)) < 1
+    assert abs(rollout["impact"] - (-524050)) < 1
+    for i in (treated, rollout):
+        assert i["ci95_low"] < i["impact"] < i["ci95_high"] < 0
+
+
+def test_dashboard_verdict_separates_estimate_from_projection(dash_data) -> None:
+    verdicts = [_plain(m.value) for m in _run_app().markdown if "Executive Verdict" in m.value]
+    assert len(verdicts) == 1
+    treated, treated_ci, rollout, rollout_ci = _subsidy_figures(dash_data)
+    estimate, projection = verdicts[0].split("Projection only:")
+
+    assert treated in estimate and treated_ci in estimate and "21,098" in estimate
+    assert rollout not in estimate
+    assert rollout in projection and rollout_ci in projection and "42,000" in projection
+    assert "not an actual loss or a realized saving" in projection
+    assert "positive on average" in estimate
+
+
+def test_cfo_memo_separates_estimate_from_projection(dash_data) -> None:
+    memo = _plain((ROOT / "reports" / "cfo_memo.md").read_text(encoding="utf-8"))
+    treated, treated_ci, rollout, rollout_ci = _subsidy_figures(dash_data)
+
+    assert treated in memo and treated_ci in memo and "21,098" in memo
+    assert memo.count(rollout) == 1
+    before, after = memo.split(rollout)
+    assert "Projection:" in before[-120:] and "42,000" in before[-120:]
+    assert rollout_ci in after[:120]
+    assert "not an actual loss or a realized saving" in after[:220]
+    assert "avoids an estimated" not in memo
