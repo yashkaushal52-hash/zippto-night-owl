@@ -19,6 +19,7 @@ Analytics pipeline, SQL audit suite, one-page CFO memo and interactive Streamlit
 
 ## Key Deliverables
 - **Executive Dashboard**: [`dashboard/app.py`](dashboard/app.py) — 7 interactive tabs (Executive Overview, Night vs Day, Unit Economics, City & Store, Free-Delivery Experiment, Refunds, Data Quality & Methods)
+- **Project Report (PDF)**: [`reports/zippto_night_owl_report.pdf`](reports/zippto_night_owl_report.pdf) — all 12 answers, the CFO memo and the queries in one document
 - **One-Page CFO Memo**: [`reports/cfo_memo.md`](reports/cfo_memo.md)
 - **12 Business Questions (+ SQL & CSVs)**: [`reports/business_questions.md`](reports/business_questions.md) & [`sql/analysis/`](sql/analysis/)
 - **Unit Economics Deep Dive**: [`reports/unit_economics.md`](reports/unit_economics.md)
