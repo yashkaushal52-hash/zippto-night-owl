@@ -40,7 +40,7 @@ SELECT
             / MAX(CASE WHEN g.experiment_group = 'control' THEN g.night_orders_per_assigned_user END) OVER ()
             - 1.0
         ),
-        4
+        6
     ) AS pct_lift_vs_control
 FROM grp g
 ORDER BY CASE WHEN g.experiment_group = 'control' THEN 0 ELSE 1 END;

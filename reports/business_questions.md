@@ -17,7 +17,7 @@ All values are computed directly by executing standalone DuckDB SQL queries in `
 | Q9 | Refund rate (refunded GMV % of GMV) since launch | **Night: 2.7188% | Day: 1.8104%** | `sql/analysis/q09_refund_rate.sql` |
 | Q10 | Duplicate order rows removed | **3,702 (exact: 1,133, semantic: 2,569)** | `sql/analysis/q10_duplicates_removed.sql` |
 | Q11 | Raw rows stamped in UTC (`legacy_pos`) | **102,224** | `sql/analysis/q11_raw_utc_rows.sql` |
-| Q12 | Night orders / assigned user & % lift | **free_delivery: 0.746706 vs control: 0.650129 (+14.8550%)** | `sql/analysis/q12_experiment_night_orders_per_user.sql` |
+| Q12 | Night orders / assigned user & % lift | **free_delivery: 0.746706 vs control: 0.650129 (+14.85%)** | `sql/analysis/q12_experiment_night_orders_per_user.sql` |
 
 ---
 
@@ -458,9 +458,9 @@ ORDER BY status NULLS LAST, is_test NULLS LAST;
 | experiment_group | assigned_users | total_night_orders | users_with_night_order | night_conversion_pct | night_orders_per_assigned_user | abs_diff_vs_control | pct_lift_vs_control |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | control | 20902 | 13,589.00 | 4426 | 21.18 | 0.6501 | 0 | 0 |
-| free_delivery | 21098 | 15,754.00 | 4542 | 21.53 | 0.7467 | 0.0966 | 14.86 |
+| free_delivery | 21098 | 15,754.00 | 4542 | 21.53 | 0.7467 | 0.0966 | 14.85 |
 
-**Interpretation**: Across all 42,000 assigned users (including zero-order users), `free_delivery` placed **0.746706** night orders/user (15,754 / 21,098) vs `control` **0.650129** (13,589 / 20,902) — a **+14.8550% lift**. See `reports/experiment_analysis.md` for SRM diagnostics, confidence intervals, cannibalization, and profitability.
+**Interpretation**: Across all 42,000 assigned users (including zero-order users), `free_delivery` placed **0.746706** night orders/user (15,754 / 21,098) vs `control` **0.650129** (13,589 / 20,902) — a **+14.85% lift**. See `reports/experiment_analysis.md` for SRM diagnostics, confidence intervals, cannibalization, and profitability.
 
 ```sql
 -- Q12: Experiment: how many night orders per assigned user did free_delivery and control place since launch, and what is the % lift?
@@ -505,7 +505,7 @@ SELECT
             / MAX(CASE WHEN g.experiment_group = 'control' THEN g.night_orders_per_assigned_user END) OVER ()
             - 1.0
         ),
-        4
+        6
     ) AS pct_lift_vs_control
 FROM grp g
 ORDER BY CASE WHEN g.experiment_group = 'control' THEN 0 ELSE 1 END;

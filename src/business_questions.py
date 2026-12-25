@@ -107,7 +107,7 @@ def run_business_questions(duckdb_path: Path | None = None) -> dict[str, Any]:
         ("Q9", "Refund rate (refunded GMV % of GMV) since launch", f"Night: {q9['night']['refund_gmv_rate_pct']:.4f}% | Day: {q9['day']['refund_gmv_rate_pct']:.4f}%", r["q09"]["sql_file"]),
         ("Q10", "Duplicate order rows removed", f"{int(q10_total['duplicate_rows_removed']):,} (exact: {ca['exact_full_row_duplicates']:,}, semantic: {ca['semantic_duplicate_rows_removed']:,})", r["q10"]["sql_file"]),
         ("Q11", "Raw rows stamped in UTC (`legacy_pos`)", f"{int(q11_total['raw_utc_rows']):,}", r["q11"]["sql_file"]),
-        ("Q12", "Night orders / assigned user & % lift", f"free_delivery: {q12['free_delivery']['night_orders_per_assigned_user']:.6f} vs control: {q12['control']['night_orders_per_assigned_user']:.6f} ({q12['free_delivery']['pct_lift_vs_control']:+.4f}%)", r["q12"]["sql_file"]),
+        ("Q12", "Night orders / assigned user & % lift", f"free_delivery: {q12['free_delivery']['night_orders_per_assigned_user']:.6f} vs control: {q12['control']['night_orders_per_assigned_user']:.6f} ({q12['free_delivery']['pct_lift_vs_control']:+.2f}%)", r["q12"]["sql_file"]),
     ]
 
     # Save machine-readable JSON
@@ -181,7 +181,7 @@ def run_business_questions(duckdb_path: Path | None = None) -> dict[str, Any]:
         "q12": (
             f"Across all 42,000 assigned users (including zero-order users), `free_delivery` placed **{q12['free_delivery']['night_orders_per_assigned_user']:.6f}** night orders/user "
             f"({int(q12['free_delivery']['total_night_orders']):,} / {int(q12['free_delivery']['assigned_users']):,}) vs `control` **{q12['control']['night_orders_per_assigned_user']:.6f}** "
-            f"({int(q12['control']['total_night_orders']):,} / {int(q12['control']['assigned_users']):,}) — a **{q12['free_delivery']['pct_lift_vs_control']:+.4f}% lift**. "
+            f"({int(q12['control']['total_night_orders']):,} / {int(q12['control']['assigned_users']):,}) — a **{q12['free_delivery']['pct_lift_vs_control']:+.2f}% lift**. "
             "See `reports/experiment_analysis.md` for SRM diagnostics, confidence intervals, cannibalization, and profitability."
         ),
     }

@@ -69,7 +69,7 @@
     {
       "id": "Q12",
       "metric": "Night orders / assigned user & % lift",
-      "answer": "free_delivery: 0.746706 vs control: 0.650129 (+14.8550%)",
+      "answer": "free_delivery: 0.746706 vs control: 0.650129 (+14.85%)",
       "sql_file": "sql/analysis/q12_experiment_night_orders_per_user.sql"
     }
   ],
@@ -480,7 +480,7 @@
       "question": "Experiment: how many night orders per assigned user did free_delivery and control place since launch, and what is the % lift?",
       "sql_file": "sql/analysis/q12_experiment_night_orders_per_user.sql",
       "csv_file": "reports/business_question_results/q12_experiment_night_orders_per_user.csv",
-      "sql": "-- Q12: Experiment: how many night orders per assigned user did free_delivery and control place since launch, and what is the % lift?\n-- Denominator includes ALL 42,000 assigned users (including zero-order users).\nWITH user_night AS (\n    SELECT\n        e.customer_id,\n        e.experiment_group,\n        COALESCE(COUNT(o.order_id), 0) AS night_orders\n    FROM dim_experiment_assignment e\n    LEFT JOIN clean_delivered_orders o\n        ON e.customer_id = o.customer_id\n       AND o.is_post_launch\n       AND o.is_night\n    GROUP BY e.customer_id, e.experiment_group\n),\ngrp AS (\n    SELECT\n        experiment_group,\n        COUNT(*) AS assigned_users,\n        SUM(night_orders) AS total_night_orders,\n        AVG(night_orders) AS night_orders_per_assigned_user,\n        COUNT(*) FILTER (WHERE night_orders >= 1) AS users_with_night_order,\n        100.0 * COUNT(*) FILTER (WHERE night_orders >= 1) / COUNT(*) AS night_conversion_pct\n    FROM user_night\n    GROUP BY experiment_group\n)\nSELECT\n    g.experiment_group,\n    g.assigned_users,\n    g.total_night_orders,\n    g.users_with_night_order,\n    ROUND(g.night_conversion_pct, 4) AS night_conversion_pct,\n    ROUND(g.night_orders_per_assigned_user, 6) AS night_orders_per_assigned_user,\n    ROUND(\n        g.night_orders_per_assigned_user - MAX(CASE WHEN g.experiment_group = 'control' THEN g.night_orders_per_assigned_user END) OVER (),\n        6\n    ) AS abs_diff_vs_control,\n    ROUND(\n        100.0 * (\n            g.night_orders_per_assigned_user\n            / MAX(CASE WHEN g.experiment_group = 'control' THEN g.night_orders_per_assigned_user END) OVER ()\n            - 1.0\n        ),\n        4\n    ) AS pct_lift_vs_control\nFROM grp g\nORDER BY CASE WHEN g.experiment_group = 'control' THEN 0 ELSE 1 END;",
+      "sql": "-- Q12: Experiment: how many night orders per assigned user did free_delivery and control place since launch, and what is the % lift?\n-- Denominator includes ALL 42,000 assigned users (including zero-order users).\nWITH user_night AS (\n    SELECT\n        e.customer_id,\n        e.experiment_group,\n        COALESCE(COUNT(o.order_id), 0) AS night_orders\n    FROM dim_experiment_assignment e\n    LEFT JOIN clean_delivered_orders o\n        ON e.customer_id = o.customer_id\n       AND o.is_post_launch\n       AND o.is_night\n    GROUP BY e.customer_id, e.experiment_group\n),\ngrp AS (\n    SELECT\n        experiment_group,\n        COUNT(*) AS assigned_users,\n        SUM(night_orders) AS total_night_orders,\n        AVG(night_orders) AS night_orders_per_assigned_user,\n        COUNT(*) FILTER (WHERE night_orders >= 1) AS users_with_night_order,\n        100.0 * COUNT(*) FILTER (WHERE night_orders >= 1) / COUNT(*) AS night_conversion_pct\n    FROM user_night\n    GROUP BY experiment_group\n)\nSELECT\n    g.experiment_group,\n    g.assigned_users,\n    g.total_night_orders,\n    g.users_with_night_order,\n    ROUND(g.night_conversion_pct, 4) AS night_conversion_pct,\n    ROUND(g.night_orders_per_assigned_user, 6) AS night_orders_per_assigned_user,\n    ROUND(\n        g.night_orders_per_assigned_user - MAX(CASE WHEN g.experiment_group = 'control' THEN g.night_orders_per_assigned_user END) OVER (),\n        6\n    ) AS abs_diff_vs_control,\n    ROUND(\n        100.0 * (\n            g.night_orders_per_assigned_user\n            / MAX(CASE WHEN g.experiment_group = 'control' THEN g.night_orders_per_assigned_user END) OVER ()\n            - 1.0\n        ),\n        6\n    ) AS pct_lift_vs_control\nFROM grp g\nORDER BY CASE WHEN g.experiment_group = 'control' THEN 0 ELSE 1 END;",
       "rows": [
         {
           "experiment_group": "control",
@@ -500,7 +500,7 @@
           "night_conversion_pct": 21.5281,
           "night_orders_per_assigned_user": 0.746706,
           "abs_diff_vs_control": 0.096577,
-          "pct_lift_vs_control": 14.855
+          "pct_lift_vs_control": 14.854998
         }
       ]
     }

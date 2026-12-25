@@ -12,7 +12,7 @@
 
 **STOP the blanket free-delivery subsidy at night, preserve the ₹25 night delivery fee, and keep Night Owl live first in high-density cities (Bengaluru, then Mumbai once density crosses break-even).**
 
-Night Owl is **not** structurally broken on variable unit economics: the average night order generates **+₹61.99** in variable contribution margin (CM) at the ₹25 delivery fee (**+₹48.71** blended), although some orders lose money before fixed costs (447 of 13,589, or 3.3%, at the ₹25 fee). However, fixed store-night costs (**₹2,300/store-night = ₹20.61 lakh** across 896 store-nights) currently outweigh variable margin, creating a **-₹6.32 lakh** net loss (**-₹21.52/order**). Waiving the ₹25 fee made the problem sharply worse — lifting night orders **+14.86%** overall, fading to **-0.03% by Week 16**, and reducing variable CM by **₹12.48 per assigned user** (**p = 5.5 × 10⁻⁴⁸**), an estimated **₹2.63 lakh** over 8 weeks across the 21,098 users who received free delivery.
+Night Owl is **not** structurally broken on variable unit economics: the average night order generates **+₹61.99** in variable contribution margin (CM) at the ₹25 delivery fee (**+₹48.71** blended), although some orders lose money before fixed costs (447 of 13,589, or 3.3%, at the ₹25 fee). However, fixed store-night costs (**₹2,300/store-night = ₹20.61 lakh** across 896 store-nights) currently outweigh variable margin, creating a **-₹6.32 lakh** net loss (**-₹21.52/order**). Waiving the ₹25 fee made the problem sharply worse — lifting night orders **+14.85%** overall, fading to **-0.03% by Week 16**, and reducing variable CM by **₹12.48 per assigned user** (**p = 5.5 × 10⁻⁴⁸**), an estimated **₹2.63 lakh** over 8 weeks across the 21,098 users who received free delivery.
 
 ---
 
@@ -49,7 +49,7 @@ Night Owl is **not** structurally broken on variable unit economics: the average
 
 ## 4. Free-Delivery Experiment Results (42,000 Assigned Users; No SRM: p = 0.3389)
 
-- **Night orders / assigned user**: `0.6501` → `0.7467` (**+14.86%**, 95% CI `[+0.0678, +0.1262]`, `p = 1.7 × 10⁻¹⁰`).
+- **Night orders / assigned user**: `0.6501` → `0.7467` (**+14.85%**, 95% CI `[+0.0678, +0.1262]`, `p = 1.7 × 10⁻¹⁰`).
 - **Night conversion (1+ night order)**: `21.18%` → `21.53%` (+0.35 pp, `p = 0.377` — **not significant**).
 - **Repeat night rate (2+ orders, all users)**: `17.63%` → `18.97%` (+1.34 pp, `p = 0.0004` — subsidy primarily rewarded repeat buyers).
 - **Day-order cannibalization**: `+0.95%` (`p = 0.275` — no statistically significant cannibalization).

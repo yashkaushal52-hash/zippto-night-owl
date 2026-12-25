@@ -42,6 +42,7 @@ def load_dashboard_data(data_dir: Path | None = None) -> DashboardData:
     fact_daily["order_date"] = pd.to_datetime(fact_daily["order_date"]).dt.date
 
     delivery_hist = pd.read_parquet(d / "delivery_time_hist.parquet")
+    delivery_hist["order_date"] = pd.to_datetime(delivery_hist["order_date"]).dt.date
     night_spine = pd.read_parquet(d / "night_store_spine.parquet")
     night_spine["night_date"] = pd.to_datetime(night_spine["night_date"]).dt.date
 
@@ -113,10 +114,11 @@ def apply_hist_filters(
     period: str = "Since Launch (Weeks 9–16)",
     cities: list[str] | None = None,
     stores: list[str] | None = None,
+    date_range: tuple[date, date] | None = None,
     day_night: str = "All",
     experiment_group: str = "All",
 ) -> pd.DataFrame:
-    """Apply compatible filters to exact delivery-time distribution table."""
+    """Apply the same filters as `apply_fact_filters` to the delivery-time distribution."""
     out = df
     if period == "Since Launch (Weeks 9–16)":
         out = out.loc[out["is_post_launch"]]
@@ -132,6 +134,10 @@ def apply_hist_filters(
         if len(stores) == 0:
             return out.iloc[0:0].copy()
         out = out.loc[out["store_id"].isin(stores)]
+
+    if date_range is not None and len(date_range) == 2:
+        start_d, end_d = date_range
+        out = out.loc[(out["order_date"] >= start_d) & (out["order_date"] <= end_d)]
 
     if day_night == "Night (00:00–03:59 IST)":
         out = out.loc[out["day_night"] == "night"]

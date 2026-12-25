@@ -67,12 +67,13 @@ def build_assets(duckdb_path: Path | None = None) -> dict[str, int]:
             """
         )
 
-        # 2. Exact delivery-time distribution slice
+        # 2. Exact delivery-time distribution slice (by date, so the dashboard date filter applies)
         hist_pq = (DASHBOARD_DATA_DIR / "delivery_time_hist.parquet").resolve().as_posix().replace("'", "''")
         con.execute(
             f"""
             COPY (
                 SELECT
+                    CAST(order_date_ist AS DATE) AS order_date,
                     is_post_launch,
                     city,
                     store_id,
@@ -81,8 +82,8 @@ def build_assets(duckdb_path: Path | None = None) -> dict[str, int]:
                     CAST(delivered_minutes AS INTEGER) AS delivered_minutes,
                     COUNT(*)::BIGINT AS orders
                 FROM clean_delivered_orders
-                GROUP BY 1, 2, 3, 4, 5, 6
-                ORDER BY 1, 2, 3, 4, 5, 6
+                GROUP BY 1, 2, 3, 4, 5, 6, 7
+                ORDER BY 1, 2, 3, 4, 5, 6, 7
             ) TO '{hist_pq}' (FORMAT PARQUET, COMPRESSION ZSTD);
             """
         )

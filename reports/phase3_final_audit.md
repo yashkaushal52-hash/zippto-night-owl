@@ -159,7 +159,7 @@ Fixed cost spine check: **16 night-enabled stores × 56 post-launch nights = 896
 | **Q9** | Night `2.7188%`, Day `1.8104%` | Night `2.7188%`, Day `1.8104%` | **PASS** | Order-level % refunded differs from GMV % refunded (partial refunds); brief explicitly specifies refunded GMV as % of GMV. |
 | **Q10** | `3,702` | `3,702` (`1,133` exact) | **PASS** | Non-test dupes = `3,685`; delivered-only dupes = `3,477`. Total canonical raw dupes removed = `3,702` (all breakdowns reported). |
 | **Q11** | `102,224` | `102,224` | **PASS** | Exact raw row count (`source_system = 'legacy_pos'`, all ending in `'Z'`). Non-test UTC = `101,970`. |
-| **Q12** | `0.746706` vs `0.650129` (`+14.8550%`) | Exact match | **PASS** | Pooled 8-week lift (`+14.86%`) includes novelty surge; Week 16 steady-state lift is `-0.03%` (`p = 0.9940`). |
+| **Q12** | `0.746706` vs `0.650129` (`+14.85%`) | Exact match | **PASS** | Pooled 8-week lift (`+14.85%`) includes novelty surge; Week 16 steady-state lift is `-0.03%` (`p = 0.9940`). |
 
 ---
 

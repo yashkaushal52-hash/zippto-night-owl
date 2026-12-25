@@ -1,3 +1,3 @@
 experiment_group,assigned_users,total_night_orders,users_with_night_order,night_conversion_pct,night_orders_per_assigned_user,abs_diff_vs_control,pct_lift_vs_control
 control,20902,13589.0,4426,21.175,0.650129,0.0,0.0
-free_delivery,21098,15754.0,4542,21.5281,0.746706,0.096577,14.855
+free_delivery,21098,15754.0,4542,21.5281,0.746706,0.096577,14.854998
