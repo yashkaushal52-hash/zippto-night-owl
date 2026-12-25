@@ -1,0 +1,5 @@
+experiment_group,day_night,assigned_customers,orders,active_customers,gross_gmv_inr,aov_inr,discount_inr,delivery_fee_inr,avg_delivery_fee_inr,refunded_gmv_inr,net_revenue_inr,rider_cost_inr,packaging_cost_inr,allocated_night_store_cost_inr,contribution_margin_inr,cm_per_order_inr,cm_per_assigned_customer_inr,cm_refund_adj_inr,cm_refund_adj_per_order_inr,cm_refund_adj_per_assigned_customer_inr
+control,night,20902,13589,4426,6448561.05,474.54,149115.64,339725.0,25.0,176362.27,1725602.99,788162.0,95123.0,955309.47,-112991.48,-8.31,-5.41,-151791.18,-11.17,-7.26
+free_delivery,night,21098,15754,4542,7491593.21,475.54,168963.3,0.0,0.0,202636.01,1610978.58,913732.0,110278.0,1105490.53,-518521.94,-32.91,-24.58,-563101.87,-35.74,-26.69
+control,day,20902,71512,18087,41050366.22,574.03,836080.4,1072680.0,15.0,746905.09,9919822.88,2489448.0,500584.0,0.0,6929790.88,96.9,331.54,6765471.76,94.61,323.68
+free_delivery,day,21098,72871,18265,42013284.96,576.54,857026.42,1093065.0,15.0,756877.66,10147441.88,2536822.0,510097.0,0.0,7100522.88,97.44,336.55,6934009.79,95.15,328.66
