@@ -34,6 +34,7 @@ from dashboard.data_loader import (
     compute_subsidy_impact,
     load_dashboard_data,
 )
+from dashboard.formatting import inr, inr_short, num
 
 
 @pytest.fixture(scope="session")
@@ -315,3 +316,157 @@ def test_cfo_memo_separates_estimate_from_projection(dash_data) -> None:
     assert rollout_ci in after[:120]
     assert "not an actual loss or a realized saving" in after[:220]
     assert "avoids an estimated" not in memo
+
+
+# --- Dashboard presentation ---
+
+
+def test_rupee_formatting() -> None:
+    assert inr(-21.516) == "−₹21.52"
+    assert inr(97.17, signed=True) == "+₹97.17"
+    assert inr(-0.001) == "₹0.00"
+    assert inr(2060800, 0) == "₹20,60,800"
+    assert inr(-631513.43, 0) == "−₹6,31,513"
+    assert inr(float("nan")) == "–"
+    assert inr_short(-631513.43) == "−₹6.32 lakh"
+    assert inr_short(14030313.76) == "₹1.40 crore"
+    assert num(144383, 0) == "144,383"
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {},
+        {"flt_dn": "Night (00:00–03:59 IST)"},
+        {"flt_dn": "Day (06:00–23:59 IST)"},
+        {"flt_period": "Pre-Launch (Weeks 1–8)"},
+        {"flt_exp": "control"},
+        {"flt_cities": []},
+        {"flt_stores": ["SBEN01"], "flt_dates": (date(2026, 10, 1), date(2026, 10, 1))},
+    ],
+    ids=["default", "night", "day", "pre_launch", "control", "no_city", "one_store_one_day"],
+)
+def test_every_view_renders_with_clean_rupee_signs(filters) -> None:
+    at = _run_app(**filters)
+    assert len(at.tabs) == 7
+    text = " ".join(m.value for m in at.markdown) + " ".join(str(c.proto.spec) for c in at.get("plotly_chart"))
+    text += " ".join(t.value.to_string() for t in at.table)
+    assert "₹-" not in text and "₹+" not in text and "₹−" not in text
+    assert "₹nan" not in text and "₹–" not in text
+
+
+def test_overview_leads_with_key_figures(dash_data) -> None:
+    cards = _plain(next(m.value for m in _run_app().markdown if "Night share of orders" in m.value))
+    for figure in ("29,343", "16.89%", "−₹6.32 lakh", "−₹21.52", "+₹97.17", "−₹12.48 per user"):
+        assert figure in cards
+
+
+# --- Stage 3 regressions: date filter, derived text, rounding, shared-cost margins ---
+
+NIGHT = "Night (00:00–03:59 IST)"
+
+
+def _chart(at, title: str) -> dict:
+    specs = [json.loads(chart.proto.spec) for chart in at.get("plotly_chart")]
+    return next(s for s in specs if title in s["layout"]["title"]["text"])["data"]
+
+
+def test_histogram_asset_matches_fact_table(dash_data) -> None:
+    keys = ["order_date", "store_id", "day_night", "experiment_group"]
+    hist = dash_data.delivery_hist.groupby(keys)["orders"].sum()
+    fact = dash_data.fact_daily.groupby(keys)["orders"].sum()
+    pd.testing.assert_series_equal(hist.sort_index(), fact.sort_index())
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {},
+        {"date_range": (date(2026, 9, 28), date(2026, 10, 4))},
+        {"date_range": (date(2026, 11, 16), date(2026, 11, 22)), "cities": ["Mumbai"], "day_night": NIGHT},
+        {"date_range": (date(2026, 10, 1), date(2026, 10, 1)), "stores": ["SBEN01"], "experiment_group": "control"},
+        {"period": "Pre-Launch (Weeks 1–8)", "date_range": (date(2026, 8, 3), date(2026, 8, 9))},
+        {"period": "Pre-Launch (Weeks 1–8)", "date_range": (date(2026, 10, 1), date(2026, 10, 7))},
+    ],
+)
+def test_histogram_and_fact_filters_select_the_same_orders(dash_data, filters) -> None:
+    hist = apply_hist_filters(dash_data.delivery_hist, **filters)
+    fact = apply_fact_filters(dash_data.fact_daily, **filters)
+    assert hist["orders"].sum() == fact["orders"].sum()
+    minutes = (hist["delivered_minutes"] * hist["orders"]).sum()
+    assert minutes == pytest.approx(fact["sum_delivered_minutes"].sum())
+
+
+def test_dashboard_histogram_follows_date_range() -> None:
+    title = "How long deliveries take"
+    everything = _chart(_run_app(), title)
+    first_week = _chart(_run_app(flt_dates=(date(2026, 9, 28), date(2026, 10, 4))), title)
+    last_week = _chart(_run_app(flt_dates=(date(2026, 11, 16), date(2026, 11, 22))), title)
+    assert first_week != everything and last_week != everything and first_week != last_week
+
+
+@pytest.mark.parametrize("group", ["control", "free_delivery"])
+def test_margins_after_store_cost_ignore_experiment_filter(group) -> None:
+    everyone, one_group = _run_app(flt_dn=NIGHT), _run_app(flt_dn=NIGHT, flt_exp=group)
+
+    def city_table(at) -> pd.DataFrame:
+        return next(d.value for d in at.dataframe if "var_cm_per_order" in d.value.columns).reset_index(drop=True)
+
+    pd.testing.assert_frame_equal(city_table(one_group), city_table(everyone))
+    assert (city_table(one_group)["official_cm"] < 0).all()
+    for title in ("Contribution margin per order", "Official CM per order by week"):
+        assert _chart(one_group, title) == _chart(everyone, title)
+
+    for label in ("Total night contribution margin", "Night CM after refunds"):
+        cards = _plain(next(m.value for m in one_group.markdown if label in m.value))
+        assert "−₹21.52" in cards and "both groups" in cards
+    # A single group's waterfall stops before the shared store cost
+    steps = _chart(one_group, "Night: from revenue to margin")[0]["x"]
+    assert steps[-1] == "Variable<br>CM"
+    assert _chart(everyone, "Night: from revenue to margin")[0]["x"][-1] == "Official<br>CM"
+
+
+def test_explanatory_text_is_derived_from_data(dash_data) -> None:
+    source = (ROOT / "dashboard" / "app.py").read_text(encoding="utf-8")
+    for typed in ("316,981", "42,000", "3.39", "12.51", "42.64", "36.70", "21.47", "4,303", "3.71%", "0.15%", "3,702", "20,60,800", "₹2,300"):
+        assert typed not in source, f"{typed} is typed into app.py"
+
+    at = _run_app()
+    text = _plain(" ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption))
+    for expected in (
+        "316,981 cleaned delivered orders over 16 weeks, 3 Aug 2026 to 22 Nov 2026",
+        "3.39 minutes longer on average (12.51 vs 9.12 minutes)",
+        "Bengaluru is the only city estimated to clear break-even",
+        "Bengaluru 42.64 orders (est. +₹7.90 per order); Mumbai 36.70 orders (est. −₹0.74 per order)",
+        "4,303 refunds between day and night, 33 across the launch date and 36 past the end",
+        "by 36% (3.71% instead of 2.72%)",
+        "all 42,000 randomly assigned users",
+        "5,000 bootstrap samples",
+        "a 0.15% difference",
+        "16 night stores × 56 nights = 896 store-nights × ₹2,300 = ₹20,60,800",
+    ):
+        assert expected in text, f"Missing: {expected}"
+
+
+def test_night_order_lift_is_rounded_consistently(dash_data) -> None:
+    lift = next(e for e in dash_data.summaries["experiment"]["effects"] if e["metric"] == "night_orders")["pct_lift"]
+    assert f"{lift:.2f}" == "14.85"
+    for name in ("cfo_memo.md", "business_questions.md", "experiment_analysis.md", "phase3_final_audit.md"):
+        text = (ROOT / "reports" / name).read_text(encoding="utf-8")
+        assert "+14.85%" in text, name
+        assert "14.86" not in text and "14.8550" not in text, name
+    q12 = next(a for a in dash_data.summaries["business_questions"]["summary_answers"] if a["id"] == "Q12")
+    assert "(+14.85%)" in q12["answer"]
+
+
+def test_experiment_report_does_not_claim_every_order_is_profitable() -> None:
+    text = (ROOT / "reports" / "experiment_analysis.md").read_text(encoding="utf-8").lower()
+    assert "each night order" not in text
+    assert text.count("average night order") == 2
+
+
+def test_segments_without_orders_are_hidden_not_shown_as_zero() -> None:
+    at = _run_app(flt_dn=NIGHT)
+    assert len(_chart(at, "Contribution margin per order")[0]["x"]) == 2
+    segments = [d.value["Segment"].tolist() for d in at.dataframe if "Segment" in d.value.columns]
+    assert segments == [[NIGHT], ["Night"]]
