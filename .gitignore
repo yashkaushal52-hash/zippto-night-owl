@@ -1,0 +1,29 @@
+# Virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environment config & secrets
+.env
+.streamlit/secrets.toml
+
+# Raw and generated heavy data artifacts (dashboard uses compact dashboard/data/ bundle)
+data/raw/*.csv
+data/raw/*.json
+data/processed/*.parquet
+data/processed/*.csv
+data/processed/*.json
+data/processed/*.duckdb
+data/processed/*.duckdb.wal
+reports/experiment_results/exp_customer_level.csv
+
+# Notebook checkpoints & IDE
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
